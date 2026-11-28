@@ -167,7 +167,7 @@ export default function StaffSlotMap() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">QUẢN LÝ VỊ TRÍ ĐỖ</p>
-          <h1>Sơ đồ Bãi đỗ<span>.</span></h1>
+          <h1>Quản lý Bãi đỗ<span>.</span></h1>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button className="secondary" onClick={expandAll}>

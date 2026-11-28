@@ -4,6 +4,7 @@ import NotificationMenu from '../user/NotificationMenu';
 import AdminPricing from './AdminPricing';
 import AdminZones from './AdminZones';
 import AdminUsers from './AdminUsers';
+import AdminPayments from './AdminPayments';
 import AdminReports from './AdminReports';
 import {
   classifyAdminNotificationTab,
@@ -139,6 +140,13 @@ export default function AdminDashboard({ session, onBackToLanding }) {
           {tabBadges.pricing > 0 && <span className="nav-tab-badge">{tabBadges.pricing}</span>}
         </div>
         <div
+          className={`nav-item ${activeTab === 'payments' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('payments')}
+        >
+          💳 <span>Kiểm tra thanh toán</span>
+          {tabBadges.payments > 0 && <span className="nav-tab-badge">{tabBadges.payments}</span>}
+        </div>
+        <div
           className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
           onClick={() => handleSelectAdminTab('reports')}
         >
@@ -183,6 +191,7 @@ export default function AdminDashboard({ session, onBackToLanding }) {
           {activeTab === 'users' && <AdminUsers session={session} />}
           {activeTab === 'map' && <AdminZones />}
           {activeTab === 'pricing' && <AdminPricing />}
+          {activeTab === 'payments' && <AdminPayments />}
           {activeTab === 'reports' && <AdminReports />}
         </main>
       </div>

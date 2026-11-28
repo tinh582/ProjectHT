@@ -1,12 +1,5 @@
 import { apiFetch } from '../lib/api';
 import React, { useState } from 'react';
-import {
-  SAMPLE_KYC_PROFILES,
-  buildSampleCccdFront,
-  buildSampleCccdBack,
-  buildSampleGplxFront,
-  buildSampleGplxBack
-} from '../lib/sampleKyc';
 
 export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegisterSuccess }) {
   const [loading, setLoading] = useState(false);
@@ -15,14 +8,6 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-
-  // 1. Căn cước công dân (CCCD - 2 mặt)
-  const [idFront, setIdFront] = useState(null);
-  const [idBack, setIdBack] = useState(null);
-
-  // 2. Giấy phép lái xe (GPLX - 2 mặt)
-  const [driverLicenseFront, setDriverLicenseFront] = useState(null);
-  const [driverLicenseBack, setDriverLicenseBack] = useState(null);
 
   const [privacyAgreed, setPrivacyAgreed] = useState(true);
   const [error, setError] = useState(null);
@@ -34,18 +19,6 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
   const [emailVerified, setEmailVerified] = useState(false);
   const [otpNotice, setOtpNotice] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
-
-  const handleFileUpload = (e, setter) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      alert('Vui lòng chọn ảnh nhỏ hơn 2MB');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => setter(reader.result);
-    reader.readAsDataURL(file);
-  };
 
   const handleSendOtp = async () => {
     if (!email.trim()) {
@@ -107,97 +80,6 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
     }
   };
 
-    const handleFillSampleAll = () => {
-      const s = SAMPLE_KYC_PROFILES[0];
-      const targetName = name.trim() || s.name;
-      const targetAddress = address.trim() || s.address;
-      setName(targetName);
-      setPhone(phone.trim() || s.phone);
-      setAddress(targetAddress);
-      setIdFront(
-        buildSampleCccdFront({
-          name: targetName,
-          cccdNo: s.cccdNo,
-          dob: s.dob,
-          sex: s.sex,
-          origin: s.origin,
-          address: targetAddress
-        })
-      );
-      setIdBack(
-        buildSampleCccdBack({
-          name: targetName,
-          cccdNo: s.cccdNo,
-          feature: s.feature
-        })
-      );
-      setDriverLicenseFront(
-        buildSampleGplxFront({
-          name: targetName,
-          gplxNo: s.gplxNo || '790195008868',
-          dob: s.dob,
-          address: targetAddress,
-          licenseClass: s.licenseClass || 'B2'
-        })
-      );
-      setDriverLicenseBack(
-        buildSampleGplxBack({
-          gplxNo: s.gplxNo || '790195008868'
-        })
-      );
-    };
-
-    const handleFillSampleCccd = () => {
-      const s = SAMPLE_KYC_PROFILES[0];
-      const targetName = name.trim() || s.name;
-      const targetAddress = address.trim() || s.address;
-      setName(targetName);
-      setPhone(phone.trim() || s.phone);
-      setAddress(targetAddress);
-      setIdFront(
-        buildSampleCccdFront({
-          name: targetName,
-          cccdNo: s.cccdNo,
-          dob: s.dob,
-          sex: s.sex,
-          origin: s.origin,
-          address: targetAddress
-        })
-      );
-      setIdBack(
-        buildSampleCccdBack({
-          name: targetName,
-          cccdNo: s.cccdNo,
-          feature: s.feature
-        })
-      );
-    };
-
-    const handleFillSampleGplx = () => {
-      const s = SAMPLE_KYC_PROFILES[0];
-      const targetName = name.trim() || s.name;
-      const targetAddress = address.trim() || s.address;
-      setName(targetName);
-      setPhone(phone.trim() || s.phone);
-      setAddress(targetAddress);
-      setDriverLicenseFront(
-        buildSampleGplxFront({
-          name: targetName,
-          gplxNo: s.gplxNo || '790195008868',
-          dob: s.dob,
-          address: targetAddress,
-          licenseClass: s.licenseClass || 'B2'
-        })
-      );
-      setDriverLicenseBack(
-        buildSampleGplxBack({
-          gplxNo: s.gplxNo || '790195008868'
-        })
-      );
-    };
-
-    const handleFillSampleKyc = handleFillSampleAll;
-
     const handleRegister = async (e) => {
       e.preventDefault();
       if (!privacyAgreed) {
@@ -230,10 +112,6 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
             full_name: name,
             phone,
             address,
-            id_card_front: idFront,
-            id_card_back: idBack,
-            driver_license_front: driverLicenseFront,
-            driver_license_back: driverLicenseBack,
             otp: otpCode.trim(),
             requireOtp: true
           })
@@ -287,7 +165,7 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
               <br />
               Trọn an tâm.
             </h1>
-            <p>Xác thực chính chủ KYC, giữ cố định 1 Slot = 1 Xe và bảo vệ chống ngập 100%.</p>
+            <p>Đăng ký nhanh bằng email, quản lý phương tiện và chọn chỗ đỗ cố định.</p>
           </div>
         </section>
         <section className="auth-panel">
@@ -475,258 +353,7 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
                 </div>
 
                 {/* ============================================================== */}
-                {/* DUAL KYC DOCUMENTS: CCCD (2 SIDES) & GPLX (2 SIDES)           */}
-                {/* ============================================================== */}
-                <div
-                  style={{
-                marginTop: '14px',
-                    padding: '12px',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '10px',
-                    background: '#f8fafc'
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '8px',
-                      flexWrap: 'wrap',
-                      gap: '6px'
-                    }}
-                  >
-                      <div>
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                          🪪 Hồ sơ Định danh Kép (CCCD & GPLX)
-                        </span>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>
-                          Yêu cầu cả Căn cước công dân và Giấy phép lái xe (4 mặt ảnh)
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={handleFillSampleAll}
-                          style={{
-                            background: '#ecfdf5',
-                            color: '#047857',
-                            border: '1px solid #a7f3d0',
-                            borderRadius: '5px',
-                            padding: '3px 8px',
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
-                          title="Điền tự động cả 4 mặt ảnh CCCD & GPLX"
-                        >
-                          ✨ Cả CCCD & GPLX (4 mặt)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleFillSampleCccd}
-                          style={{
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            border: '1px solid #bfdbfe',
-                            borderRadius: '5px',
-                            padding: '3px 7px',
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          🪪 CCCD
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleFillSampleGplx}
-                          style={{
-                            background: '#fffbeb',
-                            color: '#b45309',
-                            border: '1px solid #fde68a',
-                            borderRadius: '5px',
-                            padding: '3px 7px',
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          🚗 GPLX
-                        </button>
-                      </div>
-                  </div>
-
-                  {/* Status bar */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '6px 10px',
-                      background: '#ffffff',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '6px',
-                      marginBottom: '10px',
-                      fontSize: '11.5px'
-                    }}
-                  >
-                    <span>
-                      <strong>CCCD:</strong>{' '}
-                      {idFront && idBack ? (
-                        <span style={{ color: '#059669', fontWeight: 600 }}>✓ Đủ 2 mặt</span>
-                      ) : idFront || idBack ? (
-                        <span style={{ color: '#d97706', fontWeight: 600 }}>1 mặt</span>
-                      ) : (
-                        <span style={{ color: '#94a3b8' }}>Chưa tải</span>
-                      )}
-                    </span>
-                    <span>
-                      <strong>GPLX:</strong>{' '}
-                      {driverLicenseFront && driverLicenseBack ? (
-                        <span style={{ color: '#059669', fontWeight: 600 }}>✓ Đủ 2 mặt</span>
-                      ) : driverLicenseFront || driverLicenseBack ? (
-                        <span style={{ color: '#d97706', fontWeight: 600 }}>1 mặt</span>
-                      ) : (
-                        <span style={{ color: '#94a3b8' }}>Chưa tải</span>
-                      )}
-                    </span>
-                  </div>
-
-              {/* DOCUMENT SECTION 1: CCCD */}
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  🪪 1. Căn cước công dân (CCCD - 2 mặt):
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '11.5px' }}>
-                  <div style={{ border: '1px dashed #cbd5e1', padding: '8px', borderRadius: '6px', textAlign: 'center', background: '#fff' }}>
-                    <div style={{ fontWeight: 600, marginBottom: '4px', color: '#475569' }}>Mặt trước CCCD</div>
-                    {idFront ? (
-                      <div>
-                        <img
-                          src={idFront}
-                          alt="CCCD trước"
-                          style={{ width: '100%', maxHeight: '75px', objectFit: 'contain', borderRadius: '4px' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setIdFront(null)}
-                          style={{ marginTop: '4px', color: '#dc2626', background: 'none', border: 'none', fontSize: '10.5px', cursor: 'pointer', fontWeight: 600 }}
-                        >
-                          ✕ Xóa ảnh
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ height: '45px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '11px' }}>
-                        Chưa có ảnh
-                      </div>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload(e, setIdFront)}
-                      style={{ fontSize: '10.5px', width: '100%', marginTop: '4px' }}
-                    />
-                  </div>
-                  <div style={{ border: '1px dashed #cbd5e1', padding: '8px', borderRadius: '6px', textAlign: 'center', background: '#fff' }}>
-                    <div style={{ fontWeight: 600, marginBottom: '4px', color: '#475569' }}>Mặt sau CCCD</div>
-                    {idBack ? (
-                      <div>
-                        <img
-                          src={idBack}
-                          alt="CCCD sau"
-                          style={{ width: '100%', maxHeight: '75px', objectFit: 'contain', borderRadius: '4px' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setIdBack(null)}
-                          style={{ marginTop: '4px', color: '#dc2626', background: 'none', border: 'none', fontSize: '10.5px', cursor: 'pointer', fontWeight: 600 }}
-                        >
-                          ✕ Xóa ảnh
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ height: '45px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '11px' }}>
-                        Chưa có ảnh
-                      </div>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload(e, setIdBack)}
-                      style={{ fontSize: '10.5px', width: '100%', marginTop: '4px' }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* DOCUMENT SECTION 2: GPLX */}
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-                  🚗 2. Giấy phép lái xe (GPLX - 2 mặt):
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '11.5px' }}>
-                  <div style={{ border: '1px dashed #cbd5e1', padding: '8px', borderRadius: '6px', textAlign: 'center', background: '#fff' }}>
-                    <div style={{ fontWeight: 600, marginBottom: '4px', color: '#475569' }}>Mặt trước (Thẻ PET)</div>
-                    {driverLicenseFront ? (
-                      <div>
-                        <img
-                          src={driverLicenseFront}
-                          alt="GPLX trước"
-                          style={{ width: '100%', maxHeight: '75px', objectFit: 'contain', borderRadius: '4px' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setDriverLicenseFront(null)}
-                          style={{ marginTop: '4px', color: '#dc2626', background: 'none', border: 'none', fontSize: '10.5px', cursor: 'pointer', fontWeight: 600 }}
-                        >
-                          ✕ Xóa ảnh
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ height: '45px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '11px' }}>
-                        Chưa có ảnh
-                      </div>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload(e, setDriverLicenseFront)}
-                      style={{ fontSize: '10.5px', width: '100%', marginTop: '4px' }}
-                    />
-                  </div>
-                  <div style={{ border: '1px dashed #cbd5e1', padding: '8px', borderRadius: '6px', textAlign: 'center', background: '#fff' }}>
-                    <div style={{ fontWeight: 600, marginBottom: '4px', color: '#475569' }}>Mặt sau (Hạng bằng)</div>
-                    {driverLicenseBack ? (
-                      <div>
-                        <img
-                          src={driverLicenseBack}
-                          alt="GPLX sau"
-                          style={{ width: '100%', maxHeight: '75px', objectFit: 'contain', borderRadius: '4px' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setDriverLicenseBack(null)}
-                          style={{ marginTop: '4px', color: '#dc2626', background: 'none', border: 'none', fontSize: '10.5px', cursor: 'pointer', fontWeight: 600 }}
-                        >
-                          ✕ Xóa ảnh
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ height: '45px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '11px' }}>
-                        Chưa có ảnh
-                      </div>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileUpload(e, setDriverLicenseBack)}
-                      style={{ fontSize: '10.5px', width: '100%', marginTop: '4px' }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
+                
             <div style={{ margin: '12px 0', fontSize: '12px', color: '#555' }}>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
                 <input

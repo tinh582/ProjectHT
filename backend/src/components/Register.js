@@ -1,6 +1,5 @@
 import express from 'express';
 import { HttpError, requireText, withSupabaseRetry } from '../http.js';
-import { userDocumentsStore, packKycColumnsForDb } from '../supportStore.js';
 import { runSql, sqlVal, sqlSet, sqlValues } from '../nativeSql.js';
 import {
   validateRealEmailAddress,
@@ -43,7 +42,7 @@ router.post('/verify-otp', async (req, res) => {
 
 // 3. Complete Account Registration
 // Copy-pasteable Supabase SQL Editor query:
-// INSERT INTO public.profiles (id, name, email, role, phone, address, kyc_status, email_verified, privacy_accepted) VALUES ('<USER_UUID>', 'Nguyen Van A', 'a@gmail.com', 'user', '0901234567', 'TP.HCM', 'unverified', true, true) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone;
+// INSERT INTO public.profiles (id, name, email, role, phone, address, email_verified, privacy_accepted) VALUES ('<USER_UUID>', 'Nguyen Van A', 'a@gmail.com', 'user', '0901234567', 'TP.HCM', true, true) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone;
 router.post('/', async (req, res) => {
   const rawEmail = requireText(req.body.email, 'Email');
   const email = await validateRealEmailAddress(rawEmail);
@@ -52,11 +51,6 @@ router.post('/', async (req, res) => {
   const name = requireText(req.body.full_name, 'Full name');
   const phone = validatePhone10Digits(req.body.phone);
   const address = req.body.address || null;
-  const id_card_front = req.body.id_card_front || null;
-  const id_card_back = req.body.id_card_back || null;
-  const driver_license_front = req.body.driver_license_front || null;
-  const driver_license_back = req.body.driver_license_back || null;
-
   if (password.length < 8) throw new HttpError(400, 'Mật khẩu phải có ít nhất 8 ký tự.');
 
   // Enforce OTP verification when registering from the client flow
@@ -86,15 +80,6 @@ router.post('/', async (req, res) => {
   }
 
   if (data.user && data.user.identities?.length > 0) {
-    userDocumentsStore.set(data.user.id, {
-      id_card_front,
-      id_card_back,
-      driver_license_front,
-      driver_license_back
-    });
-
-    const hasAnyKyc = Boolean(id_card_front || id_card_back || driver_license_front || driver_license_back);
-    const kyc_status = hasAnyKyc ? 'pending' : 'unverified';
     const profileRow = {
       id: data.user.id,
       name,
@@ -102,11 +87,6 @@ router.post('/', async (req, res) => {
       role: 'user',
       phone,
       address,
-      id_card_front,
-      id_card_back,
-      driver_license_front,
-      driver_license_back,
-      kyc_status,
       email_verified: Boolean(otpConfirmed || data.user.email_confirmed_at),
       privacy_accepted: true
     };
@@ -118,33 +98,9 @@ router.post('/', async (req, res) => {
          ON CONFLICT (id) DO UPDATE SET ${sqlSet(profileRow)};`
       );
       if (resInsert.error) throw resInsert.error;
-    } catch {
-      const packed = packKycColumnsForDb({
-        id_card_front,
-        id_card_back,
-        driver_license_front,
-        driver_license_back
-      });
-      const fallbackRow = { ...profileRow };
-      delete fallbackRow.driver_license_front;
-      delete fallbackRow.driver_license_back;
-      fallbackRow.id_card_front = packed.id_card_front;
-      fallbackRow.id_card_back = packed.id_card_back;
-      try {
-        const resFallback = await runSql(
-          req.db,
-          `INSERT INTO public.profiles ${sqlValues(fallbackRow)}
-           ON CONFLICT (id) DO UPDATE SET ${sqlSet(fallbackRow)};`
-        );
-        if (resFallback.error) throw resFallback.error;
-      } catch {
-        const minRow = { id: data.user.id, name, email, role: 'user' };
-        await runSql(
-          req.db,
-          `INSERT INTO public.profiles ${sqlValues(minRow)}
-           ON CONFLICT (id) DO NOTHING;`
-        );
-      }
+    } catch (err) {
+      console.error('Could not save registered user profile:', err?.message);
+      throw err;
     }
   }
 

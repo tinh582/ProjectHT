@@ -181,6 +181,16 @@ export async function validateRealEmailAddress(rawEmail) {
   return email;
 }
 
+function isAutomatedTestRuntime() {
+  return (
+    process.env.NODE_ENV === 'test' ||
+    process.env.DISABLE_SMTP === 'true' ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.execArgv.some((arg) => arg === '--test' || arg.startsWith('--test-')) ||
+    process.argv.some((arg) => arg === '--test' || arg.endsWith('.test.js'))
+  );
+}
+
 export async function issueAndSendEmailOtp(rawEmail) {
   const email = await validateRealEmailAddress(rawEmail);
   const otp = String(Math.floor(100000 + Math.random() * 900000));
@@ -193,8 +203,9 @@ export async function issueAndSendEmailOtp(rawEmail) {
     verifiedUntil: 0
   });
 
-  const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER || '';
-  const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASS || '';
+  const isTest = isAutomatedTestRuntime();
+  const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
+  const smtpPass = isTest ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '');
   const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
   const smtpPort = Number(process.env.SMTP_PORT || 465);
 
@@ -388,8 +399,9 @@ export async function issueAndSendStaffConfirmationEmail({ userId, email: rawEma
   const backendBase = process.env.BACKEND_ORIGIN || 'http://localhost:3001';
   const confirmUrl = `${backendBase}/api/components/Register/confirm-staff?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
 
-  const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER || '';
-  const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASS || '';
+  const isTest = isAutomatedTestRuntime();
+  const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
+  const smtpPass = isTest ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '');
   const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
   const smtpPort = Number(process.env.SMTP_PORT || 465);
 

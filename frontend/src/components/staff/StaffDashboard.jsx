@@ -222,7 +222,7 @@ export default function StaffDashboard({ session, onBackToLanding }) {
           {tabBadges.camera > 0 && <span className="nav-tab-badge">{tabBadges.camera}</span>}
         </div>
         <div className={`nav-item ${activeTab === 'map' ? 'active' : ''}`} onClick={() => handleSelectStaffTab('map')}>
-          🗺️ <span>Sơ đồ bãi đỗ</span>
+          🗺️ <span>Quản lý bãi đỗ</span>
           {tabBadges.map > 0 && <span className="nav-tab-badge">{tabBadges.map}</span>}
         </div>
         <div className={`nav-item ${activeTab === 'exception' ? 'active' : ''}`} onClick={() => handleSelectStaffTab('exception')}>

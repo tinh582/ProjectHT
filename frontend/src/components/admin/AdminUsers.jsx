@@ -2,13 +2,6 @@ import { apiFetch } from '../../lib/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import Pagination from '../shared/Pagination';
 import { readPage } from '../../lib/pagination';
-import {
-  SAMPLE_KYC_PROFILES,
-  buildSampleCccdFront,
-  buildSampleCccdBack,
-  buildSampleGplxFront,
-  buildSampleGplxBack
-} from '../../lib/sampleKyc';
 
 const EMPTY_ADD_FORM = {
   name: '',
@@ -17,12 +10,7 @@ const EMPTY_ADD_FORM = {
   phone: '',
   address: '',
   role: 'user',
-  kyc_status: 'verified',
-  email_verified: true,
-  id_card_front: '',
-  id_card_back: '',
-  driver_license_front: '',
-  driver_license_back: ''
+  email_verified: true
 };
 
 export default function AdminUsers({ session }) {
@@ -37,7 +25,6 @@ export default function AdminUsers({ session }) {
   // Search & Filter states
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [kycFilter, setKycFilter] = useState('all');
 
   // 1. CREATE: Add new user state
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -59,28 +46,21 @@ export default function AdminUsers({ session }) {
     phone: '',
     address: '',
     role: 'user',
-    kyc_status: 'unverified',
     email_verified: true,
-    id_card_front: '',
-    id_card_back: '',
-    driver_license_front: '',
-    driver_license_back: '',
     password: ''
   });
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
   const [showEditPassword, setShowEditPassword] = useState(false);
 
-  // 4. KYC Quick Inspection Modal
-  const [viewKycUser, setViewKycUser] = useState(null);
 
-  // 5. DELETE / ZERO-DATA PURGE Modal
+  // 4. DELETE / ZERO-DATA PURGE Modal
   const [userToDelete, setUserToDelete] = useState(null);
   const [deleteMode, setDeleteMode] = useState('hard'); // 'hard' | 'zero'
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
-  // 6. STAFF EMAIL CONFIRMATION Modal
+  // 5. STAFF EMAIL CONFIRMATION Modal
   const [staffConfirmModalUser, setStaffConfirmModalUser] = useState(null);
   const [staffOtpInput, setStaffOtpInput] = useState('');
   const [staffConfirmLoading, setStaffConfirmLoading] = useState(false);
@@ -119,8 +99,6 @@ export default function AdminUsers({ session }) {
     return users.filter((u) => {
       const normalizedRole = u.role === 'customer' ? 'user' : (u.role || 'user');
       if (roleFilter !== 'all' && normalizedRole !== roleFilter) return false;
-      const normalizedKyc = u.kyc_status || 'unverified';
-      if (kycFilter !== 'all' && normalizedKyc !== kycFilter) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -133,31 +111,17 @@ export default function AdminUsers({ session }) {
       }
       return true;
     });
-  }, [users, searchQuery, roleFilter, kycFilter]);
+  }, [users, searchQuery, roleFilter]);
 
   // Summary metrics
   const stats = useMemo(() => {
     const totalLoaded = users.length;
-    const verifiedKyc = users.filter((u) => u.kyc_status === 'verified').length;
-    const pendingKyc = users.filter((u) => u.kyc_status === 'pending').length;
     const staffAndAdmin = users.filter((u) => u.role === 'admin' || u.role === 'staff').length;
     const pendingStaffConfirm = users.filter(
       (u) => u.role === 'staff' && (u.staff_confirmation_status === 'pending' || u.email_verified === false)
     ).length;
-    return { totalLoaded, verifiedKyc, pendingKyc, staffAndAdmin, pendingStaffConfirm };
+    return { totalLoaded, staffAndAdmin, pendingStaffConfirm };
   }, [users]);
-
-  // Helper to read uploaded CCCD image as base64 data URL
-  const handleImageFile = (file, callback) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        callback(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
 
   // ------------------------------------------------------------
   // CREATE ACCOUNT
@@ -317,12 +281,7 @@ export default function AdminUsers({ session }) {
       phone: u.phone || '',
       address: u.address || '',
       role: u.role === 'customer' ? 'user' : (u.role || 'user'),
-      kyc_status: u.kyc_status || 'unverified',
       email_verified: u.email_verified !== false,
-      id_card_front: u.id_card_front || '',
-      id_card_back: u.id_card_back || '',
-      driver_license_front: u.driver_license_front || '',
-      driver_license_back: u.driver_license_back || '',
       password: ''
     });
   };
@@ -348,12 +307,7 @@ export default function AdminUsers({ session }) {
         phone: editForm.phone,
         address: editForm.address,
         role: editForm.role,
-        kyc_status: editForm.kyc_status,
-        email_verified: editForm.email_verified,
-        id_card_front: editForm.id_card_front || null,
-        id_card_back: editForm.id_card_back || null,
-        driver_license_front: editForm.driver_license_front || null,
-        driver_license_back: editForm.driver_license_back || null
+        email_verified: editForm.email_verified
       };
       if (editForm.password && editForm.password.trim().length > 0) {
         payload.password = editForm.password;
@@ -392,21 +346,6 @@ export default function AdminUsers({ session }) {
       } else {
         alert('Lỗi khi đổi quyền');
       }
-    }
-  };
-
-  const handleKycStatusChange = async (userId, kyc_status) => {
-    const response = await apiFetch(`/api/components/admin/AdminUsers/${userId}/kyc`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kyc_status })
-    });
-    if (response.ok) {
-      setViewKycUser(null);
-      showToast(`Đã cập nhật trạng thái KYC thành "${kyc_status.toUpperCase()}".`);
-      fetchUsers();
-    } else {
-      alert('Lỗi khi cập nhật trạng thái KYC');
     }
   };
 
@@ -456,8 +395,8 @@ export default function AdminUsers({ session }) {
       {/* Page Header */}
       <div className="page-heading">
         <div>
-          <p className="eyebrow">ADMINISTRATION • ACCOUNT & KYC MANAGEMENT</p>
-          <h1>Quản lý tài khoản & Định danh KYC<span>.</span></h1>
+          <p className="eyebrow">ADMINISTRATION • ACCOUNT MANAGEMENT</p>
+          <h1>Quản lý tài khoản<span>.</span></h1>
         </div>
         <div className="users-header-actions">
           <button className="secondary" onClick={fetchUsers} disabled={loading}>
@@ -475,16 +414,6 @@ export default function AdminUsers({ session }) {
           <div className="users-kpi-label">TỔNG TÀI KHOẢN HỆ THỐNG</div>
           <div className="users-kpi-val">{total}</div>
           <div className="users-kpi-desc is-success">Quản lý 2 chiều Admin & Khách hàng</div>
-        </div>
-        <div className="panel users-kpi-card">
-          <div className="users-kpi-label">ĐÃ XÁC THỰC KYC (CCCD 2 MẶT)</div>
-          <div className="users-kpi-val is-success">{stats.verifiedKyc}</div>
-          <div className="users-kpi-desc">Email thật, SĐT & Địa chỉ hợp lệ</div>
-        </div>
-        <div className="panel users-kpi-card">
-          <div className="users-kpi-label">HỒ SƠ KYC CHỜ DUYỆT</div>
-          <div className="users-kpi-val is-warning">{stats.pendingKyc}</div>
-          <div className="users-kpi-desc">Nhấn vào badge KYC để đối chiếu</div>
         </div>
         <div className="panel users-kpi-card">
           <div className="users-kpi-label">NHÂN SỰ VẬN HÀNH (ADMIN / STAFF)</div>
@@ -529,26 +458,13 @@ export default function AdminUsers({ session }) {
               <option value="admin">Quản trị viên (ADMIN)</option>
             </select>
 
-            <select
-              value={kycFilter}
-              onChange={(e) => setKycFilter(e.target.value)}
-              className="users-role-select"
-            >
-              <option value="all">Tất cả trạng thái KYC</option>
-              <option value="verified">✓ Đã duyệt KYC</option>
-              <option value="pending">🔍 Chờ duyệt KYC</option>
-              <option value="rejected">✕ Từ chối KYC</option>
-              <option value="unverified">Chưa nộp KYC</option>
-            </select>
-
-            {(searchQuery || roleFilter !== 'all' || kycFilter !== 'all') && (
+            {(searchQuery || roleFilter !== 'all') && (
               <button
                 type="button"
                 className="text-button"
                 onClick={() => {
                   setSearchQuery('');
                   setRoleFilter('all');
-                  setKycFilter('all');
                 }}
               >
                 Xóa bộ lọc
@@ -564,7 +480,6 @@ export default function AdminUsers({ session }) {
               <th>Họ và Tên & Email</th>
               <th>SĐT & Địa chỉ cư trú</th>
               <th>Phân quyền</th>
-              <th>Hồ sơ KYC & CCCD 2 mặt</th>
               <th>Ngày tạo</th>
               <th>Thao tác CRUD</th>
             </tr>
@@ -647,39 +562,6 @@ export default function AdminUsers({ session }) {
                     <option value="admin">ADMIN</option>
                   </select>
                 </td>
-                <td>
-                  <div className="users-kyc-wrap">
-                    <span
-                      onClick={() => setViewKycUser(u)}
-                      className={`users-kyc-badge ${u.kyc_status || 'unverified'}`}
-                      title="Nhấn để xem và duyệt hồ sơ CCCD & GPLX"
-                    >
-                      {u.kyc_status === 'verified'
-                        ? '✓ Đã duyệt KYC'
-                        : u.kyc_status === 'pending'
-                        ? '🔍 Chờ duyệt KYC'
-                        : u.kyc_status === 'rejected'
-                        ? '✕ Từ chối KYC'
-                        : 'Chưa nộp KYC'}
-                    </span>
-                    <span className="users-kyc-cccd-sub">
-                      🪪 CCCD:{' '}
-                      {u.id_card_front && u.id_card_back
-                        ? 'Đủ 2 mặt'
-                        : u.id_card_front || u.id_card_back
-                        ? '1 mặt'
-                        : 'Chưa tải'}
-                    </span>
-                    <span className="users-kyc-cccd-sub">
-                      🚗 GPLX:{' '}
-                      {u.driver_license_front && u.driver_license_back
-                        ? 'Đủ 2 mặt'
-                        : u.driver_license_front || u.driver_license_back
-                        ? '1 mặt'
-                        : 'Chưa tải'}
-                    </span>
-                  </div>
-                </td>
                 <td className="users-col-date">
                   {u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN') : '-'}
                 </td>
@@ -695,7 +577,7 @@ export default function AdminUsers({ session }) {
                     <button
                       onClick={() => openEdit(u)}
                       className="text-button users-action-button"
-                      title="Chỉnh sửa toàn bộ thông tin tài khoản, KYC, CCCD & Mật khẩu"
+                      title="Chỉnh sửa thông tin tài khoản và mật khẩu"
                     >
                       ✏️ Sửa
                     </button>
@@ -703,7 +585,7 @@ export default function AdminUsers({ session }) {
                       onClick={() => openDeleteModal(u, 'zero')}
                       className="text-button users-action-button users-action-btn-zero"
                       disabled={session?.user?.id === u.id}
-                      title="Xóa sạch SĐT, Địa chỉ, CCCD về trạng thái Zero (Giữ tài khoản)"
+                      title="Xóa thông tin liên hệ và giải phóng ô đỗ (Giữ tài khoản)"
                     >
                       🧹 Zero-Data
                     </button>
@@ -726,7 +608,7 @@ export default function AdminUsers({ session }) {
             ))}
             {filteredUsers.length === 0 && (
               <tr>
-                <td colSpan="7" className="users-empty">
+                <td colSpan="6" className="users-empty">
                   Không tìm thấy tài khoản nào khớp với bộ lọc hiện tại.
                 </td>
               </tr>
@@ -831,19 +713,6 @@ export default function AdminUsers({ session }) {
                   </select>
                 </label>
 
-                <label className="users-role-field">
-                  Trạng thái xác thực KYC
-                  <select
-                    value={editForm.kyc_status}
-                    onChange={(e) => setEditForm((f) => ({ ...f, kyc_status: e.target.value }))}
-                    className="users-role-select users-w-full"
-                  >
-                    <option value="verified">✓ Đã duyệt hợp lệ (verified)</option>
-                    <option value="pending">🔍 Đang chờ duyệt (pending)</option>
-                    <option value="unverified">Chưa nộp hồ sơ (unverified)</option>
-                    <option value="rejected">✕ Từ chối hồ sơ (rejected)</option>
-                  </select>
-                </label>
               </div>
 
               {/* Email Verified Checkbox & Optional Password Reset */}
@@ -881,265 +750,7 @@ export default function AdminUsers({ session }) {
                 </div>
               </div>
 
-              {/* Document Management inside Edit Dialog: BOTH CCCD & GPLX */}
-              <div className="users-cccd-section">
-                <div className="users-cccd-header">
-                  <div className="users-cccd-header-title">
-                    🪪 Hồ sơ Định danh: Căn cước công dân (CCCD) & Giấy phép lái xe (GPLX)
-                  </div>
-                  <div className="users-cccd-btn-wrap">
-                    <button
-                      type="button"
-                      className="secondary"
-                      style={{ background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700 }}
-                      onClick={() => {
-                        const s = SAMPLE_KYC_PROFILES[0];
-                        const targetName = editForm.name.trim() || s.name;
-                        const targetAddress = editForm.address.trim() || s.address;
-                        setEditForm((f) => ({
-                          ...f,
-                          name: targetName,
-                          phone: f.phone.trim() || s.phone,
-                          address: targetAddress,
-                          kyc_status: 'verified',
-                          email_verified: true,
-                          id_card_front: buildSampleCccdFront({
-                            name: targetName,
-                            cccdNo: s.cccdNo,
-                            dob: s.dob,
-                            sex: s.sex,
-                            origin: s.origin,
-                            address: targetAddress
-                          }),
-                          id_card_back: buildSampleCccdBack({
-                            name: targetName,
-                            cccdNo: s.cccdNo,
-                            feature: s.feature
-                          }),
-                          driver_license_front: buildSampleGplxFront({
-                            name: targetName,
-                            gplxNo: s.gplxNo || '790195008868',
-                            dob: s.dob,
-                            address: targetAddress,
-                            licenseClass: s.licenseClass || 'B2'
-                          }),
-                          driver_license_back: buildSampleGplxBack({
-                            gplxNo: s.gplxNo || '790195008868'
-                          })
-                        }));
-                      }}
-                    >
-                      ✨ Tạo đủ cả CCCD & GPLX (4 mặt)
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary users-sample-btn-cccd"
-                      onClick={() => {
-                        const s = SAMPLE_KYC_PROFILES[0];
-                        const targetName = editForm.name.trim() || s.name;
-                        const targetAddress = editForm.address.trim() || s.address;
-                        setEditForm((f) => ({
-                          ...f,
-                          name: targetName,
-                          phone: f.phone.trim() || s.phone,
-                          address: targetAddress,
-                          kyc_status: 'verified',
-                          email_verified: true,
-                          id_card_front: buildSampleCccdFront({
-                            name: targetName,
-                            cccdNo: s.cccdNo,
-                            dob: s.dob,
-                            sex: s.sex,
-                            origin: s.origin,
-                            address: targetAddress
-                          }),
-                          id_card_back: buildSampleCccdBack({
-                            name: targetName,
-                            cccdNo: s.cccdNo,
-                            feature: s.feature
-                          })
-                        }));
-                      }}
-                    >
-                      🪪 Mẫu CCCD 2 mặt
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary users-sample-btn-gplx"
-                      onClick={() => {
-                        const s = SAMPLE_KYC_PROFILES[0];
-                        const targetName = editForm.name.trim() || s.name;
-                        const targetAddress = editForm.address.trim() || s.address;
-                        setEditForm((f) => ({
-                          ...f,
-                          name: targetName,
-                          phone: f.phone.trim() || s.phone,
-                          address: targetAddress,
-                          kyc_status: 'verified',
-                          email_verified: true,
-                          driver_license_front: buildSampleGplxFront({
-                            name: targetName,
-                            gplxNo: s.gplxNo || '790195008868',
-                            dob: s.dob,
-                            address: targetAddress,
-                            licenseClass: s.licenseClass || 'B2'
-                          }),
-                          driver_license_back: buildSampleGplxBack({
-                            gplxNo: s.gplxNo || '790195008868'
-                          })
-                        }));
-                      }}
-                    >
-                      🚗 Mẫu GPLX 2 mặt
-                    </button>
-                  </div>
-                </div>
-
-                {/* Section 1: CCCD 2 mặt */}
-                <div style={{ marginBottom: '14px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>
-                    1. Căn cước công dân (CCCD):
-                  </div>
-                  <div className="users-cccd-grid">
-                    <div className="users-cccd-box">
-                      <div className="users-cccd-title">CCCD Mặt trước</div>
-                      {editForm.id_card_front ? (
-                        <div className="users-cccd-preview-wrap">
-                          <img
-                            src={editForm.id_card_front}
-                            alt="CCCD Mặt trước"
-                            className="users-cccd-img"
-                          />
-                          <button
-                            type="button"
-                            className="text-button error users-cccd-del-btn"
-                            onClick={() => setEditForm((f) => ({ ...f, id_card_front: '' }))}
-                          >
-                            Xóa ảnh mặt trước
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="users-cccd-empty">Chưa có ảnh CCCD trước</div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="users-cccd-file-input"
-                        onChange={(e) =>
-                          handleImageFile(e.target.files?.[0], (base64) =>
-                            setEditForm((f) => ({ ...f, id_card_front: base64 }))
-                          )
-                        }
-                      />
-                    </div>
-
-                    <div className="users-cccd-box">
-                      <div className="users-cccd-title">CCCD Mặt sau</div>
-                      {editForm.id_card_back ? (
-                        <div className="users-cccd-preview-wrap">
-                          <img
-                            src={editForm.id_card_back}
-                            alt="CCCD Mặt sau"
-                            className="users-cccd-img"
-                          />
-                          <button
-                            type="button"
-                            className="text-button error users-cccd-del-btn"
-                            onClick={() => setEditForm((f) => ({ ...f, id_card_back: '' }))}
-                          >
-                            Xóa ảnh mặt sau
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="users-cccd-empty">Chưa có ảnh CCCD sau</div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="users-cccd-file-input"
-                        onChange={(e) =>
-                          handleImageFile(e.target.files?.[0], (base64) =>
-                            setEditForm((f) => ({ ...f, id_card_back: base64 }))
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Section 2: GPLX 2 mặt */}
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>
-                    2. Giấy phép lái xe (GPLX):
-                  </div>
-                  <div className="users-cccd-grid">
-                    <div className="users-cccd-box">
-                      <div className="users-cccd-title">GPLX Mặt trước (Thẻ PET)</div>
-                      {editForm.driver_license_front ? (
-                        <div className="users-cccd-preview-wrap">
-                          <img
-                            src={editForm.driver_license_front}
-                            alt="GPLX Mặt trước"
-                            className="users-cccd-img"
-                          />
-                          <button
-                            type="button"
-                            className="text-button error users-cccd-del-btn"
-                            onClick={() => setEditForm((f) => ({ ...f, driver_license_front: '' }))}
-                          >
-                            Xóa ảnh GPLX trước
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="users-cccd-empty">Chưa có ảnh GPLX trước</div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="users-cccd-file-input"
-                        onChange={(e) =>
-                          handleImageFile(e.target.files?.[0], (base64) =>
-                            setEditForm((f) => ({ ...f, driver_license_front: base64 }))
-                          )
-                        }
-                      />
-                    </div>
-
-                    <div className="users-cccd-box">
-                      <div className="users-cccd-title">GPLX Mặt sau (Hạng xe)</div>
-                      {editForm.driver_license_back ? (
-                        <div className="users-cccd-preview-wrap">
-                          <img
-                            src={editForm.driver_license_back}
-                            alt="GPLX Mặt sau"
-                            className="users-cccd-img"
-                          />
-                          <button
-                            type="button"
-                            className="text-button error users-cccd-del-btn"
-                            onClick={() => setEditForm((f) => ({ ...f, driver_license_back: '' }))}
-                          >
-                            Xóa ảnh GPLX sau
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="users-cccd-empty">Chưa có ảnh GPLX sau</div>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="users-cccd-file-input"
-                        onChange={(e) =>
-                          handleImageFile(e.target.files?.[0], (base64) =>
-                            setEditForm((f) => ({ ...f, driver_license_back: base64 }))
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
+              
               <div className="users-dialog-actions users-dialog-actions-mt">
                 <button
                   type="button"
@@ -1169,58 +780,9 @@ export default function AdminUsers({ session }) {
           >
             <h3 className="users-dialog-title">＋ Thêm tài khoản người dùng mới</h3>
             <p className="users-dialog-desc">
-              Tạo nhanh tài khoản Khách hàng, Nhân viên hoặc Quản trị viên với đầy đủ thông tin liên hệ và KYC.
+              Tạo tài khoản Khách hàng, Nhân viên hoặc Quản trị viên bằng thông tin liên hệ và quyền truy cập.
             </p>
-            <div className="users-sample-bar">
-              <span className="users-sample-bar-label">
-                🪪 Điền nhanh dữ liệu & ảnh CCCD 2 mặt mẫu:
-              </span>
-              <div className="users-sample-bar-buttons">
-                {SAMPLE_KYC_PROFILES.map((s, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="secondary users-sample-btn-pill"
-                    onClick={() =>
-                      setAddForm((f) => ({
-                        ...f,
-                        name: s.name,
-                        email: s.email,
-                        password: f.password || 'Parking@123',
-                        phone: s.phone,
-                        address: s.address,
-                        kyc_status: 'verified',
-                        id_card_front: buildSampleCccdFront({
-                          name: s.name,
-                          cccdNo: s.cccdNo,
-                          dob: s.dob,
-                          sex: s.sex,
-                          origin: s.origin,
-                          address: s.address
-                        }),
-                        id_card_back: buildSampleCccdBack({
-                          name: s.name,
-                          cccdNo: s.cccdNo,
-                          feature: s.feature
-                        }),
-                        driver_license_front: buildSampleGplxFront({
-                          name: s.name,
-                          gplxNo: s.gplxNo || '790195008868',
-                          dob: s.dob,
-                          address: s.address,
-                          licenseClass: s.licenseClass || 'B2'
-                        }),
-                        driver_license_back: buildSampleGplxBack({
-                          gplxNo: s.gplxNo || '790195008868'
-                        })
-                      }))
-                    }
-                  >
-                    ⚡ Mẫu {idx + 1}: {s.name} (Đủ CCCD & GPLX)
-                  </button>
-                ))}
-              </div>
-            </div>
+            
             {addError && <p className="error" role="alert">{addError}</p>}
             <form onSubmit={handleAddUser}>
               <div className="users-form-grid-2col">
@@ -1341,67 +903,7 @@ export default function AdminUsers({ session }) {
                 </div>
               )}
 
-              {/* CCCD & GPLX Upload section for Add Form */}
-              <div style={{ marginTop: '10px', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px', background: '#f8fafc' }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>
-                  🪪 Hồ sơ Giấy tờ: CCCD & GPLX (Tùy chọn tải trước):
-                </div>
-                <div className="users-add-cccd-grid">
-                  <label className="users-add-cccd-label">
-                    Ảnh CCCD Mặt trước
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="users-add-cccd-input"
-                      onChange={(e) =>
-                        handleImageFile(e.target.files?.[0], (base64) =>
-                          setAddForm((f) => ({ ...f, id_card_front: base64 }))
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="users-add-cccd-label">
-                    Ảnh CCCD Mặt sau
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="users-add-cccd-input"
-                      onChange={(e) =>
-                        handleImageFile(e.target.files?.[0], (base64) =>
-                          setAddForm((f) => ({ ...f, id_card_back: base64 }))
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="users-add-cccd-label">
-                    Ảnh GPLX Mặt trước (Thẻ PET)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="users-add-cccd-input"
-                      onChange={(e) =>
-                        handleImageFile(e.target.files?.[0], (base64) =>
-                          setAddForm((f) => ({ ...f, driver_license_front: base64 }))
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="users-add-cccd-label">
-                    Ảnh GPLX Mặt sau (Hạng xe)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="users-add-cccd-input"
-                      onChange={(e) =>
-                        handleImageFile(e.target.files?.[0], (base64) =>
-                          setAddForm((f) => ({ ...f, driver_license_back: base64 }))
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-              </div>
-
+              
               <div className="users-dialog-actions users-dialog-actions-mt">
                 <button
                   type="button"
@@ -1449,7 +951,6 @@ export default function AdminUsers({ session }) {
                   <div><b>Số điện thoại:</b> {detailData?.profile?.phone || detailUser.phone || 'Chưa cập nhật'}</div>
                   <div><b>Địa chỉ:</b> {detailData?.profile?.address || detailUser.address || 'Chưa cập nhật'}</div>
                   <div><b>Phân quyền:</b> {(detailData?.profile?.role || detailUser.role || 'user').toUpperCase()}</div>
-                  <div><b>Trạng thái KYC:</b> {(detailData?.profile?.kyc_status || detailUser.kyc_status || 'unverified').toUpperCase()}</div>
                 </div>
 
                 {/* Vehicles & Fixed Parking Slots (1 Slot = 1 Xe) */}
@@ -1575,7 +1076,7 @@ export default function AdminUsers({ session }) {
             <div className={`users-delete-alert ${deleteMode}`}>
               {deleteMode === 'zero' ? (
                 <>
-                  🔒 <b>Chế độ Zero-Data Retention:</b> Hệ thống sẽ xóa trắng Số điện thoại, Địa chỉ, ảnh CCCD 2 mặt về trạng thái <b>Zero (Null)</b> và giải phóng ô đỗ cố định, nhưng vẫn giữ lại tài khoản cơ bản để đối soát lịch sử.
+                  🔒 <b>Chế độ xóa dữ liệu liên hệ:</b> Hệ thống sẽ xóa thông tin liên hệ về trạng thái <b>Zero (Null)</b> và giải phóng ô đỗ cố định, nhưng vẫn giữ lại tài khoản cơ bản để đối soát lịch sử.
                 </>
               ) : (
                 <>
@@ -1614,128 +1115,7 @@ export default function AdminUsers({ session }) {
       )}
 
       {/* ============================================================ */}
-      {/* 5. KYC QUICK INSPECTION MODAL (BOTH CCCD & GPLX)             */}
-      {/* ============================================================ */}
-      {viewKycUser && (
-        <div className="slot-picker-overlay users-kyc-overlay">
-          <div className="slot-picker-dialog users-kyc-dialog" style={{ maxWidth: '820px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="users-dialog-header">
-              <h3>Đối chiếu Hồ sơ Định danh CCCD & GPLX: {viewKycUser.name}</h3>
-              <button className="slot-info-close" onClick={() => setViewKycUser(null)}>✕</button>
-            </div>
-            <div className="users-kyc-dialog-info">
-              <div><strong>Email:</strong> {viewKycUser.email}</div>
-              <div><strong>Số điện thoại:</strong> {viewKycUser.phone || '(Chưa cung cấp)'}</div>
-              <div><strong>Địa chỉ cư trú:</strong> {viewKycUser.address || '(Chưa cung cấp)'}</div>
-              <div style={{ marginTop: '4px', fontSize: '12px' }}>
-                <span style={{ color: viewKycUser.id_card_front && viewKycUser.id_card_back ? '#059669' : '#dc2626', fontWeight: 700, marginRight: '14px' }}>
-                  🪪 CCCD: {viewKycUser.id_card_front && viewKycUser.id_card_back ? '✓ Đủ 2 mặt' : viewKycUser.id_card_front || viewKycUser.id_card_back ? '⚠ Thiếu 1 mặt' : '✕ Chưa nộp'}
-                </span>
-                <span style={{ color: viewKycUser.driver_license_front && viewKycUser.driver_license_back ? '#059669' : '#dc2626', fontWeight: 700 }}>
-                  🚗 GPLX: {viewKycUser.driver_license_front && viewKycUser.driver_license_back ? '✓ Đủ 2 mặt' : viewKycUser.driver_license_front || viewKycUser.driver_license_back ? '⚠ Thiếu 1 mặt' : '✕ Chưa nộp'}
-                </span>
-              </div>
-            </div>
-
-            {/* Document 1: CCCD */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '6px' }}>
-                🪪 1. Căn cước công dân (CCCD - 2 mặt):
-              </div>
-              <div className="users-kyc-dialog-grid">
-                <div className="users-kyc-img-box">
-                  <div className="users-kyc-img-title">Ảnh CCCD Mặt trước</div>
-                  {viewKycUser.id_card_front ? (
-                    <img
-                      src={viewKycUser.id_card_front}
-                      alt="CCCD trước"
-                      className="users-kyc-img"
-                    />
-                  ) : (
-                    <div className="users-kyc-empty">Chưa tải lên</div>
-                  )}
-                </div>
-                <div className="users-kyc-img-box">
-                  <div className="users-kyc-img-title">Ảnh CCCD Mặt sau</div>
-                  {viewKycUser.id_card_back ? (
-                    <img
-                      src={viewKycUser.id_card_back}
-                      alt="CCCD sau"
-                      className="users-kyc-img"
-                    />
-                  ) : (
-                    <div className="users-kyc-empty">Chưa tải lên</div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Document 2: GPLX */}
-            <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', marginBottom: '6px' }}>
-                🚗 2. Giấy phép lái xe (GPLX - 2 mặt):
-              </div>
-              <div className="users-kyc-dialog-grid">
-                <div className="users-kyc-img-box">
-                  <div className="users-kyc-img-title">Ảnh GPLX Mặt trước (Thẻ PET)</div>
-                  {viewKycUser.driver_license_front ? (
-                    <img
-                      src={viewKycUser.driver_license_front}
-                      alt="GPLX trước"
-                      className="users-kyc-img"
-                    />
-                  ) : (
-                    <div className="users-kyc-empty">Chưa tải lên</div>
-                  )}
-                </div>
-                <div className="users-kyc-img-box">
-                  <div className="users-kyc-img-title">Ảnh GPLX Mặt sau (Hạng xe)</div>
-                  {viewKycUser.driver_license_back ? (
-                    <img
-                      src={viewKycUser.driver_license_back}
-                      alt="GPLX sau"
-                      className="users-kyc-img"
-                    />
-                  ) : (
-                    <div className="users-kyc-empty">Chưa tải lên</div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="users-kyc-actions">
-              <button
-                className="secondary"
-                onClick={() => {
-                  const target = viewKycUser;
-                  setViewKycUser(null);
-                  openEdit(target);
-                }}
-              >
-                ✏️ Sửa thông tin / Tải ảnh CCCD & GPLX
-              </button>
-              <div className="users-kyc-action-group">
-                <button
-                  className="secondary users-kyc-btn-reject"
-                  onClick={() => handleKycStatusChange(viewKycUser.id, 'rejected')}
-                >
-                  ✕ Từ chối KYC
-                </button>
-                <button
-                  className="primary users-kyc-btn-approve"
-                  onClick={() => handleKycStatusChange(viewKycUser.id, 'verified')}
-                >
-                  ✓ Duyệt Hợp Lệ (CCCD & GPLX)
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* 6. STAFF EMAIL CONFIRMATION MODAL                            */}
-      {/* ============================================================ */}
+      
       {staffConfirmModalUser && (
         <div className="dialog-overlay" onClick={() => !staffConfirmLoading && setStaffConfirmModalUser(null)}>
           <div

@@ -4,110 +4,60 @@ import { requireId, HttpError } from '../../http.js';
 import { purgeSensitiveUserData } from '../../privacyEngine.js';
 import { issueAndSendEmailOtp, verifyEmailOtpCode, validatePhone10Digits } from '../../emailVerification.js';
 import { dispatchStaffAlert } from '../../notifications.js';
-import { feedbackStore, incidentLogStore, userDocumentsStore, packKycColumnsForDb, unpackKycProfile } from '../../supportStore.js';
+import { feedbackStore, incidentLogStore } from '../../supportStore.js';
 import { runSql, sqlVal, sqlList, sqlSet, sqlValues } from '../../nativeSql.js';
 
 const router = express.Router();
 
+const profileResponse = (profile = {}) => ({
+  id: profile.id,
+  name: profile.name,
+  email: profile.email,
+  phone: profile.phone,
+  address: profile.address,
+  email_verified: profile.email_verified,
+  created_at: profile.created_at
+});
+
 // Copy-pasteable Supabase SQL Editor query:
-// SELECT id, name, email, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at FROM public.profiles WHERE id = '<USER_UUID>' LIMIT 1;
+// SELECT id, name, email, phone, address, email_verified, created_at FROM public.profiles WHERE id = '<USER_UUID>' LIMIT 1;
 router.get('/profile/:userId', async (req, res) => {
   requireSelf(req, req.params.userId);
-  let data = null;
-  try {
-    const resDb = await runSql(
-      req.db,
-      `SELECT id, name, email, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at
-       FROM public.profiles
-       WHERE id = ${sqlVal(req.user.id)}
-       LIMIT 1;`,
-      { single: true }
-    );
-    if (resDb.error) throw resDb.error;
-    data = resDb.data;
-  } catch {
-    const fallback = await runSql(
-      req.db,
-      `SELECT id, name, email, phone, address, id_card_front, id_card_back, kyc_status, email_verified, created_at
-       FROM public.profiles
-       WHERE id = ${sqlVal(req.user.id)}
-       LIMIT 1;`,
-      { single: true }
-    );
-    if (fallback.error) throw fallback.error;
-    data = fallback.data;
-  }
-
-  res.json(unpackKycProfile(data || {}, req.user.id));
+  const { data, error } = await runSql(
+    req.db,
+    `SELECT id, name, email, phone, address, email_verified, created_at
+     FROM public.profiles
+     WHERE id = ${sqlVal(req.user.id)}
+     LIMIT 1;`,
+    { single: true }
+  );
+  if (error) throw error;
+  res.json(profileResponse(data));
 });
 
 // Copy-pasteable Supabase SQL Editor query:
 // UPDATE public.profiles SET name = 'Nguyen Van A', phone = '0901234567', address = 'TP.HCM' WHERE id = '<USER_UUID>' RETURNING *;
 router.put('/profile/:userId', async (req, res) => {
   requireSelf(req, req.params.userId);
-  const { name, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back } = req.body;
-  const prev = userDocumentsStore.get(req.user.id) || {};
-  const mergedDocs = {
-    id_card_front: id_card_front !== undefined ? id_card_front : prev.id_card_front ?? null,
-    id_card_back: id_card_back !== undefined ? id_card_back : prev.id_card_back ?? null,
-    driver_license_front:
-      driver_license_front !== undefined ? driver_license_front : prev.driver_license_front ?? null,
-    driver_license_back:
-      driver_license_back !== undefined ? driver_license_back : prev.driver_license_back ?? null
-  };
-  userDocumentsStore.set(req.user.id, mergedDocs);
-
+  const { name, phone, address } = req.body;
   const updateData = {};
   if (name) updateData.name = name;
   if (phone !== undefined) updateData.phone = validatePhone10Digits(phone);
   if (address !== undefined) updateData.address = address;
-  if (id_card_front !== undefined) updateData.id_card_front = id_card_front;
-  if (id_card_back !== undefined) updateData.id_card_back = id_card_back;
-  if (driver_license_front !== undefined) updateData.driver_license_front = driver_license_front;
-  if (driver_license_back !== undefined) updateData.driver_license_back = driver_license_back;
+  if (!Object.keys(updateData).length) throw new HttpError(400, 'Không có thông tin hồ sơ để cập nhật.');
 
-  const hasAnyDoc =
-    (mergedDocs.id_card_front && mergedDocs.id_card_back) ||
-    (mergedDocs.driver_license_front && mergedDocs.driver_license_back);
-  if (hasAnyDoc) {
-    updateData.kyc_status = 'pending';
-  }
-
-  let data = null;
-  try {
-    const resDb = await runSql(
-      req.db,
-      `UPDATE public.profiles
-       SET ${sqlSet(updateData)}
-       WHERE id = ${sqlVal(req.user.id)}
-       RETURNING *;`,
-      { single: true }
-    );
-    if (resDb.error) throw resDb.error;
-    data = resDb.data;
-  } catch {
-    const packed = packKycColumnsForDb(mergedDocs);
-    const safeData = { ...updateData };
-    delete safeData.driver_license_front;
-    delete safeData.driver_license_back;
-    safeData.id_card_front = packed.id_card_front;
-    safeData.id_card_back = packed.id_card_back;
-
-    const fallback = await runSql(
-      req.db,
-      `UPDATE public.profiles
-       SET ${sqlSet(safeData)}
-       WHERE id = ${sqlVal(req.user.id)}
-       RETURNING *;`,
-      { single: true }
-    );
-    if (fallback.error) throw fallback.error;
-    data = fallback.data;
-  }
-
+  const { data, error } = await runSql(
+    req.db,
+    `UPDATE public.profiles
+     SET ${sqlSet(updateData)}
+     WHERE id = ${sqlVal(req.user.id)}
+     RETURNING id, name, email, phone, address, email_verified, created_at;`,
+    { single: true }
+  );
+  if (error) throw error;
   res.json({
     success: true,
-    profile: unpackKycProfile(data || {}, req.user.id)
+    profile: profileResponse(data)
   });
 });
 

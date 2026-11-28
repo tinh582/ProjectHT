@@ -407,9 +407,9 @@ export default function Dashboard({ session, onBackToLanding }) {
               className="text-button"
               onClick={() => setShowProfileDialog(true)}
               style={{ fontWeight: 600, color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Chụp Giấy phép lái xe đối chiếu thủ công & Hồ sơ"
+              title="Cập nhật thông tin hồ sơ cá nhân"
             >
-              🪪 Hồ sơ & Chụp GPLX
+              👤 Hồ sơ cá nhân
             </button>
             <button
               className="text-button"

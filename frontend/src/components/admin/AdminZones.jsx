@@ -376,7 +376,7 @@ export default function AdminZones() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">QUẢN LÝ BÃI ĐỖ</p>
-          <h1>Sơ đồ Bãi đỗ<span>.</span></h1>
+          <h1>Quản lý Bãi đỗ<span>.</span></h1>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
           <button className="secondary" onClick={fetchAllData}>

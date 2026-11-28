@@ -4,6 +4,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 export default function AdminReports() {
   const [reportData, setReportData] = useState([]);
+  const [paymentReport, setPaymentReport] = useState([]);
+  const [reportStartDate, setReportStartDate] = useState('');
+  const [reportEndDate, setReportEndDate] = useState('');
   const [todayRevenue, setTodayRevenue] = useState(0);
 
   const [todayTraffic, setTodayTraffic] = useState(0);
@@ -28,6 +31,9 @@ export default function AdminReports() {
       setOccupancyRate(data.occupancyRate);
       setTodayRevenue(data.todayRevenue);
       setReportData(data.reportData);
+      setPaymentReport(data.paymentReport || []);
+      setReportStartDate(data.reportStartDate || '');
+      setReportEndDate(data.reportEndDate || '');
       if (data.carMetrics) {
         setCarMetrics(data.carMetrics);
       }
@@ -36,6 +42,16 @@ export default function AdminReports() {
 
   const maxRevenue = Math.max(0, ...(reportData || []).map(d => d.revenue || 0));
   const yAxisDomain = [0, maxRevenue > 0 ? 'auto' : 1000000];
+  const formatDate = (value) => {
+    const [year, month, day] = String(value || '').split('-');
+    return year && month && day ? `${day}/${month}/${year}` : '';
+  };
+  const reportPeriod = reportStartDate && reportEndDate
+    ? `${formatDate(reportStartDate)}–${formatDate(reportEndDate)}`
+    : '7 ngày gần nhất';
+  const formatDateTime = (value) => value
+    ? new Date(value).toLocaleString('vi-VN')
+    : '—';
 
   const formatYAxis = (val) => {
     if (val === 0) return '0 đ';
@@ -91,7 +107,7 @@ export default function AdminReports() {
         <div>
           <span>Doanh thu hôm nay</span>
           <strong>{(filterType === 'car' && carMetrics ? carMetrics.carDailyRevenue : todayRevenue).toLocaleString()} đ</strong>
-          <small>Tuần này: {(carMetrics?.carWeeklyRevenue || 0).toLocaleString()} đ</small>
+          <small>7 ngày ({reportPeriod}): {(carMetrics?.carWeeklyRevenue || 0).toLocaleString('vi-VN')} đ</small>
         </div>
       </div>
 
@@ -128,7 +144,7 @@ export default function AdminReports() {
             <strong>{(carMetrics?.carDailyRevenue || 0).toLocaleString()} đ</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
-            <span>7 ngày qua:</span>
+            <span>7 ngày ({reportPeriod}):</span>
             <strong>{(carMetrics?.carWeeklyRevenue || 0).toLocaleString()} đ</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
@@ -149,7 +165,7 @@ export default function AdminReports() {
       </div>
 
       <div className="report-chart-panel">
-        <h3 className="report-chart-title">Biểu đồ doanh thu 7 ngày qua</h3>
+        <h3 className="report-chart-title">Biểu đồ doanh thu 7 ngày ({reportPeriod})</h3>
         <div className="report-chart-container">
           <ResponsiveContainer width="100%" height={320}>
             <BarChart data={reportData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
@@ -180,6 +196,50 @@ export default function AdminReports() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      <div className="panel" style={{ marginTop: '20px' }}>
+        <div style={{ marginBottom: '12px' }}>
+          <h3 style={{ margin: 0 }}>Báo cáo thanh toán khách hàng</h3>
+          <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: '13px' }}>
+            Giao dịch trong giai đoạn {reportPeriod}, bao gồm các yêu cầu đang chờ xác nhận.
+          </p>
+        </div>
+        {paymentReport.length > 0 ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mã giao dịch</th>
+                  <th>Khách hàng</th>
+                  <th>Gói cước</th>
+                  <th>Số tiền</th>
+                  <th>Ngày tạo</th>
+                  <th>Ngày xác nhận</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paymentReport.map((payment) => (
+                  <tr key={payment.id}>
+                    <td>#{String(payment.id).slice(0, 8)}</td>
+                    <td>
+                      <strong>{payment.customer_name || 'Chưa cập nhật tên'}</strong>
+                      <small style={{ display: 'block', color: '#64748b' }}>{payment.customer_email || '—'}</small>
+                    </td>
+                    <td>{payment.plan_name || '—'}</td>
+                    <td>{Number(payment.amount || 0).toLocaleString('vi-VN')} đ</td>
+                    <td>{formatDateTime(payment.created_at)}</td>
+                    <td>{formatDateTime(payment.confirmed_at)}</td>
+                    <td>{payment.status === 'completed' ? 'Đã xác nhận' : payment.status === 'pending' ? 'Chờ xác nhận' : payment.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p style={{ color: '#64748b', margin: 0 }}>Không có giao dịch trong khoảng thời gian này.</p>
+        )}
       </div>
     </div>
   );

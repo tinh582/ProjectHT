@@ -1,7 +1,6 @@
 import express from 'express';
 import { HttpError, pageRange, requireId, requireText, withSupabaseRetry } from '../../http.js';
 import { purgeSensitiveUserData } from '../../privacyEngine.js';
-import { userDocumentsStore, packKycColumnsForDb, unpackKycProfile } from '../../supportStore.js';
 import { runSql, sqlVal, sqlSet, sqlValues } from '../../nativeSql.js';
 import {
   validateRealEmailAddress,
@@ -16,7 +15,7 @@ const router = express.Router();
 
 // 1. READ ALL ACCOUNTS (Paginated + Staff Email Confirmation Status)
 // Copy-pasteable Supabase SQL Editor query:
-// SELECT id, name, email, role, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at FROM public.profiles ORDER BY created_at DESC, id ASC LIMIT 25 OFFSET 0;
+// SELECT id, name, email, role, phone, address, email_verified, created_at FROM public.profiles ORDER BY created_at DESC, id ASC LIMIT 25 OFFSET 0;
 router.get('/', async (req, res) => {
   const { page, pageSize, from } = pageRange(req.query);
   let data = null;
@@ -25,7 +24,7 @@ router.get('/', async (req, res) => {
   try {
     const resDb = await runSql(
       req.db,
-      `SELECT id, name, email, role, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at
+      `SELECT id, name, email, role, phone, address, email_verified, created_at
        FROM public.profiles
        ORDER BY created_at DESC, id
        LIMIT ${pageSize} OFFSET ${from};`,
@@ -38,7 +37,7 @@ router.get('/', async (req, res) => {
     try {
       const resFallback = await runSql(
         req.db,
-        `SELECT id, name, email, role, phone, address, id_card_front, id_card_back, kyc_status, email_verified, created_at
+        `SELECT id, name, email, role, phone, address, email_verified, created_at
          FROM public.profiles
          ORDER BY created_at DESC, id
          LIMIT ${pageSize} OFFSET ${from};`,
@@ -61,11 +60,9 @@ router.get('/', async (req, res) => {
   }
 
   const enrichedItems = (data || []).map((u) => {
-    const staffConf = getStaffConfirmationStatus(u);
-    const unpacked = unpackKycProfile(u, u.id);
     return {
-      ...unpacked,
-      ...staffConf
+      ...u,
+      ...getStaffConfirmationStatus(u)
     };
   });
 
@@ -74,7 +71,7 @@ router.get('/', async (req, res) => {
 
 // 2. READ SINGLE ACCOUNT 360° DETAILS (Profile + Vehicles + Fixed Slots + Transactions)
 // Copy-pasteable Supabase SQL Editor query:
-// SELECT id, name, email, role, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at FROM public.profiles WHERE id = '<USER_UUID>' LIMIT 1;
+// SELECT id, name, email, role, phone, address, email_verified, created_at FROM public.profiles WHERE id = '<USER_UUID>' LIMIT 1;
 router.get('/:id/details', async (req, res) => {
   const id = requireId(req.params.id);
 
@@ -82,7 +79,7 @@ router.get('/:id/details', async (req, res) => {
   try {
     const { data, error } = await runSql(
       req.db,
-      `SELECT id, name, email, role, phone, address, id_card_front, id_card_back, driver_license_front, driver_license_back, kyc_status, email_verified, created_at
+      `SELECT id, name, email, role, phone, address, email_verified, created_at
        FROM public.profiles
        WHERE id = ${sqlVal(id)}
        LIMIT 1;`,
@@ -94,7 +91,7 @@ router.get('/:id/details', async (req, res) => {
     try {
       const { data } = await runSql(
         req.db,
-        `SELECT id, name, email, role, phone, address, id_card_front, id_card_back, kyc_status, email_verified, created_at
+        `SELECT id, name, email, role, phone, address, email_verified, created_at
          FROM public.profiles
          WHERE id = ${sqlVal(id)}
          LIMIT 1;`,
@@ -116,10 +113,9 @@ router.get('/:id/details', async (req, res) => {
 
   if (!profile) throw new HttpError(404, 'Không tìm thấy tài khoản.');
 
-  const unpackedProfile = unpackKycProfile(profile, id);
   profile = {
-    ...unpackedProfile,
-    ...getStaffConfirmationStatus(unpackedProfile)
+    ...profile,
+    ...getStaffConfirmationStatus(profile)
   };
 
   let vehicles = [];
@@ -195,12 +191,6 @@ router.post('/', async (req, res) => {
   const role = req.body.role || 'user';
   const phone = validatePhone10Digits(req.body.phone);
   const address = req.body.address ? String(req.body.address).trim() : null;
-  const kyc_status = req.body.kyc_status || 'verified';
-  const id_card_front = req.body.id_card_front || null;
-  const id_card_back = req.body.id_card_back || null;
-  const driver_license_front = req.body.driver_license_front || null;
-  const driver_license_back = req.body.driver_license_back || null;
-
   const isStaff = role === 'staff';
   const email_verified = isStaff
     ? false
@@ -210,10 +200,6 @@ router.post('/', async (req, res) => {
 
   if (password.length < 8) throw new HttpError(400, 'Mật khẩu phải có ít nhất 8 ký tự.');
   if (!['user', 'staff', 'admin'].includes(role)) throw new HttpError(400, 'Quyền (Role) không hợp lệ.');
-  if (!['unverified', 'pending', 'verified', 'rejected'].includes(kyc_status)) {
-    throw new HttpError(400, 'Trạng thái KYC không hợp lệ.');
-  }
-
   const { data: authData, error: authError } = await withSupabaseRetry(() =>
     req.db.auth.admin.createUser({
       email,
@@ -225,13 +211,6 @@ router.post('/', async (req, res) => {
   if (authError) throw new HttpError(400, authError.message);
 
   const userId = authData.user.id;
-  userDocumentsStore.set(userId, {
-    id_card_front,
-    id_card_back,
-    driver_license_front,
-    driver_license_back
-  });
-
   const fullProfilePayload = {
     id: userId,
     name,
@@ -239,12 +218,7 @@ router.post('/', async (req, res) => {
     role,
     phone,
     address,
-    email_verified,
-    kyc_status,
-    id_card_front,
-    id_card_back,
-    driver_license_front,
-    driver_license_back
+    email_verified
   };
 
   const { error: profileError } = await runSql(
@@ -254,38 +228,13 @@ router.post('/', async (req, res) => {
   );
 
   if (profileError) {
-    const packed = packKycColumnsForDb({
-      id_card_front,
-      id_card_back,
-      driver_license_front,
-      driver_license_back
-    });
-    const fallbackWithDocs = {
-      id: userId,
-      name,
-      email,
-      role,
-      phone,
-      address,
-      email_verified,
-      kyc_status,
-      id_card_front: packed.id_card_front,
-      id_card_back: packed.id_card_back
-    };
-    const { error: fallbackDocsErr } = await runSql(
+    const fallbackCore = { id: userId, name, email, role };
+    const { error: fallbackError } = await runSql(
       req.db,
-      `INSERT INTO public.profiles ${sqlValues(fallbackWithDocs)}
-       ON CONFLICT (id) DO UPDATE SET ${sqlSet(fallbackWithDocs)};`
+      `INSERT INTO public.profiles ${sqlValues(fallbackCore)}
+       ON CONFLICT (id) DO UPDATE SET ${sqlSet(fallbackCore)};`
     );
-    if (fallbackDocsErr) {
-      const fallbackCore = { id: userId, name, email, role };
-      const { error: fallbackError } = await runSql(
-        req.db,
-        `INSERT INTO public.profiles ${sqlValues(fallbackCore)}
-         ON CONFLICT (id) DO UPDATE SET ${sqlSet(fallbackCore)};`
-      );
-      if (fallbackError) throw fallbackError;
-    }
+    if (fallbackError) throw fallbackError;
   }
 
   let staffConfirmation = null;
@@ -390,28 +339,6 @@ router.put('/:id/role', async (req, res) => {
   res.json({ success: true });
 });
 
-// 5. UPDATE KYC STATUS QUICK ACTION
-// Copy-pasteable Supabase SQL Editor query:
-// UPDATE public.profiles SET kyc_status = 'verified' WHERE id = '<USER_UUID>' RETURNING id;
-router.put('/:id/kyc', async (req, res) => {
-  const id = requireId(req.params.id);
-  const kyc_status = req.body.kyc_status || req.body.status;
-  if (!['unverified', 'pending', 'verified', 'rejected'].includes(kyc_status)) {
-    throw new HttpError(400, 'Trạng thái KYC không hợp lệ.');
-  }
-  const { data, error } = await runSql(
-    req.db,
-    `UPDATE public.profiles
-     SET kyc_status = ${sqlVal(kyc_status)}
-     WHERE id = ${sqlVal(id)}
-     RETURNING id;`,
-    { maybeSingle: true }
-  );
-  if (error) throw error;
-  if (!data) throw new HttpError(404, 'Account not found.');
-  res.json({ success: true });
-});
-
 // 6. UPDATE FULL ACCOUNT DETAILS
 router.put('/:id', async (req, res) => {
   const id = requireId(req.params.id);
@@ -436,46 +363,12 @@ router.put('/:id', async (req, res) => {
     }
     updatePayload.role = req.body.role;
   }
-  if (req.body.kyc_status !== undefined) {
-    if (!['unverified', 'pending', 'verified', 'rejected'].includes(req.body.kyc_status)) {
-      throw new HttpError(400, 'Trạng thái KYC không hợp lệ.');
-    }
-    updatePayload.kyc_status = req.body.kyc_status;
-  }
   if (req.body.email_verified !== undefined) {
     updatePayload.email_verified = Boolean(req.body.email_verified);
     markStaffConfirmedByAdmin({
       userId: id,
       email,
       confirmed: Boolean(req.body.email_verified)
-    });
-  }
-  if (req.body.id_card_front !== undefined) {
-    updatePayload.id_card_front = req.body.id_card_front || null;
-  }
-  if (req.body.id_card_back !== undefined) {
-    updatePayload.id_card_back = req.body.id_card_back || null;
-  }
-  if (req.body.driver_license_front !== undefined) {
-    updatePayload.driver_license_front = req.body.driver_license_front || null;
-  }
-  if (req.body.driver_license_back !== undefined) {
-    updatePayload.driver_license_back = req.body.driver_license_back || null;
-  }
-
-  if (
-    req.body.driver_license_front !== undefined ||
-    req.body.driver_license_back !== undefined ||
-    req.body.id_card_front !== undefined ||
-    req.body.id_card_back !== undefined
-  ) {
-    const prev = userDocumentsStore.get(id) || {};
-    userDocumentsStore.set(id, {
-      ...prev,
-      id_card_front: req.body.id_card_front !== undefined ? (req.body.id_card_front || null) : prev.id_card_front,
-      id_card_back: req.body.id_card_back !== undefined ? (req.body.id_card_back || null) : prev.id_card_back,
-      driver_license_front: req.body.driver_license_front !== undefined ? (req.body.driver_license_front || null) : prev.driver_license_front,
-      driver_license_back: req.body.driver_license_back !== undefined ? (req.body.driver_license_back || null) : prev.driver_license_back,
     });
   }
 
@@ -511,20 +404,7 @@ router.put('/:id', async (req, res) => {
   data = resUpdate.data;
 
   if (resUpdate.error) {
-    const storedDocs = userDocumentsStore.get(id) || {};
-    const packed = packKycColumnsForDb(storedDocs);
     const safePayload = { ...updatePayload };
-    delete safePayload.driver_license_front;
-    delete safePayload.driver_license_back;
-    if (
-      req.body.id_card_front !== undefined ||
-      req.body.id_card_back !== undefined ||
-      req.body.driver_license_front !== undefined ||
-      req.body.driver_license_back !== undefined
-    ) {
-      safePayload.id_card_front = packed.id_card_front;
-      safePayload.id_card_back = packed.id_card_back;
-    }
 
     const resSafe = await runSql(
       req.db,
@@ -565,7 +445,7 @@ router.post('/:id/purge-zero', async (req, res) => {
   res.json({
     success: true,
     result,
-    message: 'Đã xóa sạch dữ liệu nhạy cảm (SĐT, Địa chỉ, CCCD 2 mặt, giải phóng ô đỗ) về trạng thái Zero.'
+    message: 'Đã xóa sạch dữ liệu liên hệ nhạy cảm và giải phóng ô đỗ liên quan về trạng thái Zero.'
   });
 });
 

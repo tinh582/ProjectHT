@@ -157,7 +157,10 @@ export function classifyAdminNotificationTab(notif) {
   if (text.includes('giá') || text.includes('gói cước') || text.includes('ưu đãi')) {
     return 'pricing';
   }
-  if (text.includes('báo cáo') || text.includes('thống kê') || text.includes('doanh thu') || text.includes('biên lai') || text.includes('thanh toán')) {
+  if (text.includes('biên lai') || text.includes('thanh toán') || text.includes('giao dịch') || text.includes('chờ duyệt')) {
+    return 'payments';
+  }
+  if (text.includes('báo cáo') || text.includes('thống kê') || text.includes('doanh thu')) {
     return 'reports';
   }
   return 'users';
@@ -171,6 +174,7 @@ export function computeAdminTabBadges({
     map: 0,
     users: 0,
     pricing: 0,
+    payments: 0,
     reports: 0
   };
 

@@ -2,6 +2,23 @@ import express from 'express';
 import { runSql, sqlVal } from '../../nativeSql.js';
 const router = express.Router();
 
+function dateInTimeZone(value, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date(value));
+  const date = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
+  return `${date.year}-${date.month}-${date.day}`;
+}
+
+function addCalendarDays(date, amount) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + amount);
+  return value.toISOString().slice(0, 10);
+}
+
 // Copy-pasteable Supabase SQL Editor queries:
 // 1) SELECT public.parking_report('Asia/Ho_Chi_Minh');
 // 2) SELECT id, zone_name, total_capacity, current_occupancy, drainage_status, sensor_status, cctv_coverage, lighting_status FROM public.parking_zones WHERE vehicle_type = 'Ô tô';
@@ -22,7 +39,7 @@ router.get(['/', '/car-metrics'], async (req, res) => {
     console.warn('Base parking_report rpc failed, computing fallback report:', err.message);
   }
 
-  const [carZones, carSlots, carSessions, activeSubscriptions] = await Promise.all([
+  const [carZones, carSlots, carSessions, activeSubscriptions, paymentReport] = await Promise.all([
     runSql(
       req.db,
       `SELECT id, zone_name, total_capacity, current_occupancy, drainage_status, sensor_status, cctv_coverage, lighting_status
@@ -47,8 +64,26 @@ router.get(['/', '/car-metrics'], async (req, res) => {
       `SELECT id, amount, plan_name, confirmed_at, created_at
        FROM public.transactions
        WHERE status = 'completed';`
+    ),
+    runSql(
+      req.db,
+      `SELECT t.id, p.name AS customer_name, p.email AS customer_email,
+         t.plan_name, t.amount, t.status, t.created_at, t.confirmed_at
+       FROM public.transactions t
+       LEFT JOIN public.profiles p ON p.id = t.user_id
+       ORDER BY t.created_at DESC
+       LIMIT 100;`
     )
   ]);
+  if (paymentReport.error) throw paymentReport.error;
+  const reportEndDate = baseReport.reportEndDate || dateInTimeZone(new Date(), p_time_zone);
+  const reportStartDate = baseReport.reportStartDate || addCalendarDays(reportEndDate, -6);
+  const paymentReportItems = (paymentReport.data || []).filter((payment) => {
+    const activityDate = payment.confirmed_at || payment.created_at;
+    if (!activityDate) return false;
+    const paymentDate = dateInTimeZone(activityDate, p_time_zone);
+    return paymentDate >= reportStartDate && paymentDate <= reportEndDate;
+  });
 
   const carZoneData = Array.isArray(carZones.data) ? carZones.data : [];
   const carCapacity = carZoneData.reduce((acc, z) => acc + (z.total_capacity || 0), 0);
@@ -58,24 +93,18 @@ router.get(['/', '/car-metrics'], async (req, res) => {
 
   const allTx = Array.isArray(activeSubscriptions.data) ? activeSubscriptions.data : [];
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
   const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 3600 * 1000);
 
-  let carDailyRevenue = 0;
-  let carWeeklyRevenue = 0;
+  const carDailyRevenue = Number(baseReport.todayRevenue || 0);
+  const carWeeklyRevenue = Array.isArray(baseReport.reportData)
+    ? baseReport.reportData.reduce((total, day) => total + Number(day.revenue || 0), 0)
+    : 0;
   let carMonthlyRevenue = 0;
   const revenueByPlan = {};
 
   allTx.forEach(tx => {
     const amt = Number(tx.amount || 0);
     const txDate = new Date(tx.confirmed_at || tx.created_at);
-    if (tx.confirmed_at && tx.confirmed_at.startsWith(todayStr)) {
-      carDailyRevenue += amt;
-    }
-    if (txDate >= oneWeekAgo) {
-      carWeeklyRevenue += amt;
-    }
     if (txDate >= oneMonthAgo) {
       carMonthlyRevenue += amt;
     }
@@ -85,6 +114,7 @@ router.get(['/', '/car-metrics'], async (req, res) => {
 
   res.json({
     ...baseReport,
+    paymentReport: paymentReportItems,
     carMetrics: {
       carCapacity,
       carActiveInLot,
