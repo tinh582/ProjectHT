@@ -1,5 +1,6 @@
 import { apiFetch } from '../../lib/api';
 import React, { useState, useEffect } from 'react';
+import CameraCapture from '../shared/CameraCapture';
 
 export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit }) {
   const [loading, setLoading] = useState(false);
@@ -8,6 +9,7 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState(null);
   const [scanSuccess, setScanSuccess] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
 
   const isEditMode = !!vehicleToEdit;
 
@@ -19,6 +21,33 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
       setPlate(vehicleToEdit.plate);
     }
   }, [vehicleToEdit]);
+
+  const scanPlateFromBase64 = async (base64Data) => {
+    setImageBase64(base64Data);
+    setScanError(null);
+    setScanSuccess(false);
+    setIsScanning(true);
+
+    try {
+      const response = await apiFetch('/api/components/user/VehicleDialog/extract-plate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Data }),
+      });
+
+      const data = await response.json();
+      if (response.ok && data.success && data.plate) {
+        setPlate(data.plate);
+        setScanSuccess(true);
+      } else {
+        setScanError(data.error || 'AI chưa nhận diện rõ biển số từ ảnh này. Bạn có thể chụp/tải ảnh khác hoặc nhập biển số thủ công (AI Fallback).');
+      }
+    } catch (err) {
+      setScanError('Dịch vụ AI đang bận. Đã kích hoạt chế độ nhập biển số dự phòng (AI Fallback).');
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   const handleImageChange = async (e) => {
     const file = e.target.files[0];
@@ -32,31 +61,7 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
 
     const reader = new FileReader();
     reader.onloadend = async () => {
-      const base64Data = reader.result;
-      setImageBase64(base64Data);
-      setScanError(null);
-      setScanSuccess(false);
-      setIsScanning(true);
-
-      try {
-        const response = await apiFetch('/api/components/user/VehicleDialog/extract-plate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64Data }),
-        });
-
-        const data = await response.json();
-        if (response.ok && data.success && data.plate) {
-          setPlate(data.plate);
-          setScanSuccess(true);
-        } else {
-          setScanError(data.error || 'AI chưa nhận diện rõ biển số từ ảnh này. Bạn có thể tải ảnh khác hoặc nhập biển số thủ công (AI Fallback).');
-        }
-      } catch (err) {
-        setScanError('Dịch vụ AI đang bận. Đã kích hoạt chế độ nhập biển số dự phòng (AI Fallback).');
-      } finally {
-        setIsScanning(false);
-      }
+      await scanPlateFromBase64(reader.result);
     };
     reader.readAsDataURL(file);
   };
@@ -135,8 +140,35 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
 
           <div className="form-grid">
             <div className="upload-section" style={{ gridColumn: '1 / -1' }}>
-              <label>
-                Hình ảnh phương tiện {isEditMode ? '(Tùy chọn tải ảnh mới)' : '(Bắt buộc - phải có biển số rõ nét)'}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                <span style={{ fontWeight: 600, fontSize: '13px' }}>
+                  Hình ảnh phương tiện {isEditMode ? '(Tùy chọn ảnh mới)' : '(Bắt buộc - có biển số rõ nét)'}
+                </span>
+                <button
+                  type="button"
+                  className="secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px' }}
+                  onClick={() => setShowCamera((v) => !v)}
+                  disabled={loading || isScanning}
+                >
+                  {showCamera ? '📁 Chọn ảnh từ máy' : '📹 Chụp trực tiếp từ Camera'}
+                </button>
+              </div>
+
+              {showCamera ? (
+                <CameraCapture
+                  compact
+                  autoStart
+                  laneLabel="CAMERA CHỤP BIỂN SỐ XE"
+                  captureButtonLabel="📸 Chụp ảnh xe & Quét biển số AI"
+                  isScanning={isScanning}
+                  disabled={loading}
+                  onCapture={async (base64Img) => {
+                    await scanPlateFromBase64(base64Img);
+                    setShowCamera(false);
+                  }}
+                />
+              ) : (
                 <input
                   type="file"
                   accept="image/*"
@@ -144,7 +176,7 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
                   required={!isEditMode && !imageBase64}
                   disabled={loading || isScanning}
                 />
-              </label>
+              )}
 
               {isScanning && (
                 <div className="plate-scan-status scanning">

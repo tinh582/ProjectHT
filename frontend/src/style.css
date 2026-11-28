@@ -5325,3 +5325,369 @@ span.support-status.is-rejected {
 
 
 
+
+
+/* ==========================================================================
+   Real-Time WebRTC Camera Capture & Live OCR
+   ========================================================================== */
+.live-cam-lane-switcher {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.live-cam-workspace {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 980px) {
+    .live-cam-workspace {
+        grid-template-columns: 1fr;
+    }
+}
+
+.live-cam-card {
+    background: #0f172a;
+    border-radius: 14px;
+    border: 1.5px solid #1e293b;
+    overflow: hidden;
+    color: #f8fafc;
+}
+
+.live-cam-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: #111827;
+    border-bottom: 1px solid #1f2937;
+}
+
+.live-cam-badge-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.live-cam-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #64748b;
+    display: inline-block;
+}
+
+.live-cam-dot.is-live {
+    background: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+    animation: liveCamPulse 1.4s infinite;
+}
+
+@keyframes liveCamPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+}
+
+.live-cam-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #f1f5f9;
+}
+
+.live-cam-res {
+    font-size: 11px;
+    color: #94a3b8;
+    background: #1e293b;
+    padding: 2px 7px;
+    border-radius: 999px;
+}
+
+.live-cam-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.live-cam-select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    max-width: 190px;
+}
+
+.live-cam-mini-btn,
+.live-cam-start-btn,
+.live-cam-stop-btn {
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.live-cam-mini-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border-color: #334155;
+}
+
+.live-cam-mini-btn.is-on {
+    background: #284f40;
+    color: #fff;
+    border-color: #10b981;
+}
+
+.live-cam-start-btn {
+    background: #10b981;
+    color: #ffffff;
+}
+
+.live-cam-start-btn:hover:not(:disabled) {
+    background: #059669;
+}
+
+.live-cam-stop-btn {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.live-cam-stop-btn:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.live-cam-viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 410px;
+    background: #020617;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.live-cam-viewport.is-compact {
+    max-height: 240px;
+}
+
+.live-cam-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+}
+
+.live-cam-video.is-visible {
+    display: block;
+}
+
+.live-cam-video.is-mirrored {
+    transform: scaleX(-1);
+}
+
+.live-cam-flash {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.72);
+    pointer-events: none;
+}
+
+.live-cam-reticle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.live-cam-reticle-box {
+    position: relative;
+    width: 66%;
+    height: 42%;
+    max-width: 420px;
+    max-height: 170px;
+    border: 1.5px dashed rgba(16, 185, 129, 0.55);
+    border-radius: 8px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+}
+
+.live-cam-reticle-box .corner {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: #10b981;
+    border-style: solid;
+}
+
+.live-cam-reticle-box .corner.tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+.live-cam-reticle-box .corner.tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+.live-cam-reticle-box .corner.bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+.live-cam-reticle-box .corner.br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+
+.live-cam-reticle-hint {
+    background: rgba(2, 6, 23, 0.75);
+    color: #ecfdf5;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.live-cam-standby {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 8px;
+}
+
+.live-cam-standby-icon {
+    font-size: 42px;
+    opacity: 0.45;
+}
+
+.live-cam-standby-text {
+    font-size: 13px;
+    color: #94a3b8;
+    max-width: 360px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.live-cam-footer {
+    padding: 12px 14px;
+    background: #111827;
+    border-top: 1px solid #1f2937;
+    display: flex;
+    justify-content: center;
+}
+
+.live-cam-capture-btn {
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.live-cam-options-bar {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.live-cam-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    cursor: pointer;
+    flex-wrap: wrap;
+}
+
+.live-cam-toggle input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    flex-shrink: 0;
+    accent-color: #284f40;
+}
+
+.live-cam-inline-select {
+    width: auto !important;
+    padding: 3px 8px !important;
+    font-size: 12.5px !important;
+    border-radius: 6px !important;
+}
+
+.live-cam-result-col {
+    padding: 18px;
+}
+
+.live-cam-empty-result {
+    text-align: center;
+    padding: 28px 14px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.live-cam-snapshot-wrap {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    background: #0f172a;
+}
+
+.live-cam-snapshot {
+    width: 100%;
+    max-height: 210px;
+    object-fit: cover;
+    display: block;
+}
+
+.live-cam-snapshot-meta {
+    display: block;
+    font-size: 11px;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.88);
+    padding: 5px 10px;
+}
+
+.live-cam-detected-box {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #ecfdf5;
+    border: 1.5px solid #10b981;
+    text-align: center;
+}
+
+.live-cam-detected-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #047857;
+}
+
+.live-cam-detected-plate {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #064e3b;
+    margin-top: 4px;
+}
+
+.live-cam-log-thumb {
+    width: 64px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    flex-shrink: 0;
+}

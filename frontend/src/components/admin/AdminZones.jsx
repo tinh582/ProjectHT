@@ -14,7 +14,7 @@ export default function AdminZones() {
   const [zones, setZones] = useState([]);
   const [slotsByZone, setSlotsByZone] = useState({});
   const [allVehicles, setAllVehicles] = useState([]);
-  const [expandedZoneId, setExpandedZoneId] = useState(null);
+  const [collapsedZoneIds, setCollapsedZoneIds] = useState(() => new Set());
   const [selectedSlotForInfo, setSelectedSlotForInfo] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -75,9 +75,6 @@ export default function AdminZones() {
     if (response.ok) {
       const data = await response.json();
       setZones(data || []);
-      if (data?.length > 0 && !expandedZoneId) {
-        setExpandedZoneId(data[0].id);
-      }
     }
   };
 
@@ -270,7 +267,11 @@ export default function AdminZones() {
         body: JSON.stringify({ zone_name: zone.zone_name, total_capacity: zone.total_capacity })
       });
       if (response.ok) {
-        setExpandedZoneId(zone.id);
+        setCollapsedZoneIds((prev) => {
+          const next = new Set(prev);
+          next.delete(zone.id);
+          return next;
+        });
         showToast(`Đã tạo ${zone.total_capacity} ô đỗ cho ${zone.zone_name}!`);
         fetchSlots();
       }
@@ -504,7 +505,7 @@ export default function AdminZones() {
           {filteredZones.map((z) => {
             const rawSlots = slotsByZone[z.id] || [];
             const hasSlots = rawSlots.length > 0;
-            const isExpanded = expandedZoneId === z.id;
+            const isExpanded = !collapsedZoneIds.has(z.id);
             const visibleSlots = rawSlots.filter((s) => {
               if (slotFilter === 'all') return true;
               const st = s.status || 'empty';
@@ -546,7 +547,14 @@ export default function AdminZones() {
                       </button>
                     ) : (
                       <button
-                        onClick={() => setExpandedZoneId(isExpanded ? null : z.id)}
+                        onClick={() =>
+                          setCollapsedZoneIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(z.id)) next.delete(z.id);
+                            else next.add(z.id);
+                            return next;
+                          })
+                        }
                         className="secondary zone-action-button"
                       >
                         {isExpanded ? '▲ Thu gọn' : `🗺️ Mở sơ đồ (${rawSlots.length} ô)`}

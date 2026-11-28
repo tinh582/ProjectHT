@@ -1,14 +1,50 @@
 import { apiFetch } from '../../lib/api';
 import React, { useState } from 'react';
+import CameraCapture from '../shared/CameraCapture';
 
 export default function StaffCheckin() {
-  const [activeMode, setActiveMode] = useState('image'); // 'image' or 'plate'
+  const [activeMode, setActiveMode] = useState('camera'); // 'camera', 'image', or 'plate'
   const [plateInput, setPlateInput] = useState('');
   const [imagePreview, setImagePreview] = useState(null);
   const [logMessage, setLogMessage] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState(null); // { type: 'success' | 'error', text: string }
+
+  const extractPlateFromBase64 = async (base64Data) => {
+    setImagePreview(base64Data);
+    setLogMessage('');
+    setScanStatus(null);
+    setIsScanning(true);
+
+    try {
+      const response = await apiFetch('/api/components/staff/StaffCheckin/extract-plate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Data })
+      });
+      const data = await response.json();
+      if (response.ok && data.success && data.plate) {
+        setPlateInput(data.plate);
+        setScanStatus({
+          type: 'success',
+          text: `Đã nhận diện thành công biển số: ${data.plate}${data.elapsedMs ? ` (${data.elapsedMs} ms)` : ''}`
+        });
+      } else {
+        setScanStatus({
+          type: 'error',
+          text: data.error || 'Không nhận diện được biển số từ ảnh. Vui lòng thử chụp/tải ảnh khác hoặc nhập thủ công.'
+        });
+      }
+    } catch (err) {
+      setScanStatus({
+        type: 'error',
+        text: 'Lỗi nhận diện: ' + err.message
+      });
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   const handleImageFileChange = async (e) => {
     const file = e.target.files[0];
@@ -22,39 +58,7 @@ export default function StaffCheckin() {
 
     const reader = new FileReader();
     reader.onloadend = async () => {
-      const base64Data = reader.result;
-      setImagePreview(base64Data);
-      setLogMessage('');
-      setScanStatus(null);
-      setIsScanning(true);
-
-      try {
-        const response = await apiFetch('/api/components/staff/StaffCheckin/extract-plate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64Data })
-        });
-        const data = await response.json();
-        if (response.ok && data.success && data.plate) {
-          setPlateInput(data.plate);
-          setScanStatus({
-            type: 'success',
-            text: `Đã nhận diện thành công biển số: ${data.plate}`
-          });
-        } else {
-          setScanStatus({
-            type: 'error',
-            text: data.error || 'Không nhận diện được biển số từ ảnh. Vui lòng thử ảnh khác hoặc nhập thủ công.'
-          });
-        }
-      } catch (err) {
-        setScanStatus({
-          type: 'error',
-          text: 'Lỗi nhận diện: ' + err.message
-        });
-      } finally {
-        setIsScanning(false);
-      }
+      await extractPlateFromBase64(reader.result);
     };
     reader.readAsDataURL(file);
   };
@@ -101,14 +105,21 @@ export default function StaffCheckin() {
           Nhân viên có thể tải ảnh chụp xe tại barie để AI tự động nhận diện biển số và thực hiện check-in hoặc check-out, hoặc nhập biển số trực tiếp.
         </p>
 
-        {/* Tab switch between Image Upload and Manual text */}
+        {/* Tab switch between Real Camera, Image Upload, and Manual text */}
         <div className="checkin-mode-tabs">
+          <button
+            type="button"
+            className={`checkin-mode-btn ${activeMode === 'camera' ? 'active' : ''}`}
+            onClick={() => setActiveMode('camera')}
+          >
+            📹 Quét Camera trực tiếp
+          </button>
           <button
             type="button"
             className={`checkin-mode-btn ${activeMode === 'image' ? 'active' : ''}`}
             onClick={() => setActiveMode('image')}
           >
-            📸 Check-in/out bằng hình ảnh
+            📸 Tải ảnh từ máy
           </button>
           <button
             type="button"
@@ -120,6 +131,38 @@ export default function StaffCheckin() {
         </div>
 
         <form onSubmit={handleCheckInSubmit} className="staff-checkin-form">
+          {activeMode === 'camera' && (
+            <div className="checkin-image-section">
+              <CameraCapture
+                laneLabel="CAMERA CỔNG BARIE (OCR TRỰC TIẾP)"
+                captureButtonLabel="📸 Chụp & Quét biển số AI"
+                isScanning={isScanning}
+                disabled={isProcessing}
+                onCapture={extractPlateFromBase64}
+              />
+
+              {isScanning && (
+                <div className="plate-scan-status scanning" style={{ marginTop: '12px' }}>
+                  <span className="spinner-dot">⏳</span> Đang phân tích khung hình Camera và trích xuất biển số qua Roboflow AI...
+                </div>
+              )}
+
+              {scanStatus && (
+                <div className={`plate-scan-status ${scanStatus.type}`} style={{ marginTop: '12px' }}>
+                  {scanStatus.type === 'success' ? '✓ ' : '⚠️ '}
+                  <strong>{scanStatus.text}</strong>
+                </div>
+              )}
+
+              {imagePreview && (
+                <div className="checkin-preview-box">
+                  <p className="checkin-preview-label">Khung hình vừa chụp từ Camera:</p>
+                  <img src={imagePreview} alt="Khung hình Camera tại barie" className="checkin-preview-img" />
+                </div>
+              )}
+            </div>
+          )}
+
           {activeMode === 'image' && (
             <div className="checkin-image-section">
               <label className="checkin-upload-dropzone">
@@ -160,8 +203,11 @@ export default function StaffCheckin() {
           <div className="checkin-input-group" style={{ marginTop: '16px' }}>
             <label className="checkin-field-label">
               Biển số xe xác nhận
-              {activeMode === 'image' && (
-                <span className="checkin-readonly-notice"> (Tự động điền từ ảnh tải lên - không thể gõ tay)</span>
+              {(activeMode === 'image' || activeMode === 'camera') && (
+                <span className="checkin-readonly-notice">
+                  {' '}
+                  ({activeMode === 'camera' ? 'Tự động điền từ Camera OCR' : 'Tự động điền từ ảnh tải lên - không thể gõ tay'})
+                </span>
               )}
               <div className="checkin-input-wrap">
                 <input
@@ -175,9 +221,11 @@ export default function StaffCheckin() {
                     if (activeMode === 'image') e.preventDefault();
                   }}
                   placeholder={
-                    activeMode === 'image'
-                      ? (isScanning ? 'Đang nhận diện biển số từ ảnh...' : 'Biển số sẽ tự động điền sau khi tải ảnh...')
-                      : 'Nhập biển số xe (VD: 81-AA12876)...'
+                    activeMode === 'camera'
+                      ? (isScanning ? 'Đang nhận diện biển số từ Camera...' : 'Chụp từ Camera hoặc chỉnh lại nếu cần...')
+                      : activeMode === 'image'
+                        ? (isScanning ? 'Đang nhận diện biển số từ ảnh...' : 'Biển số sẽ tự động điền sau khi tải ảnh...')
+                        : 'Nhập biển số xe (VD: 81-AA12876)...'
                   }
                   className={`checkin-plate-input ${activeMode === 'image' ? 'is-readonly' : ''}`}
                   required

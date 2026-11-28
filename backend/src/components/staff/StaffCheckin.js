@@ -9,11 +9,13 @@ router.post('/extract-plate', async (req, res) => {
   if (!image) {
     throw new HttpError(400, 'Vui lòng cung cấp hình ảnh để nhận diện biển số xe.');
   }
+  const t0 = Date.now();
   const result = await extractLicensePlate(image);
+  const elapsedMs = Date.now() - t0;
   if (!result.success) {
-    return res.status(400).json({ success: false, error: result.error });
+    return res.status(400).json({ success: false, error: result.error, elapsedMs });
   }
-  res.json({ success: true, plate: result.plate });
+  res.json({ success: true, plate: result.plate, elapsedMs });
 });
 
 // Copy-pasteable Supabase SQL Editor query:
