@@ -176,7 +176,10 @@ router.get('/confirm-staff', async (req, res) => {
     // Ignore if optional column missing
   }
 
-  const frontendUrl = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
+  const frontendUrl = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '');
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html>
 <html lang="vi">

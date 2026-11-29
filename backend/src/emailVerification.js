@@ -32,6 +32,14 @@ const KNOWN_VALID_DOMAINS = new Set([
   'example.com'
 ]);
 
+export function getBackendOrigin() {
+  const raw =
+    process.env.BACKEND_ORIGIN ||
+    process.env.RENDER_EXTERNAL_URL ||
+    `http://localhost:${process.env.PORT || 5000}`;
+  return String(raw).trim().replace(/\/+$/, '');
+}
+
 export function normalizeEmail(rawEmail) {
   return String(rawEmail || '').trim().toLowerCase();
 }
@@ -396,7 +404,7 @@ export async function issueAndSendStaffConfirmationEmail({ userId, email: rawEma
     verifiedUntil: 0
   });
 
-  const backendBase = process.env.BACKEND_ORIGIN || 'http://localhost:3001';
+  const backendBase = getBackendOrigin();
   const confirmUrl = `${backendBase}/api/components/Register/confirm-staff?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
 
   const isTest = isAutomatedTestRuntime();
@@ -594,7 +602,7 @@ export function getStaffConfirmationStatus(profile) {
       staff_sent_at: record.sentAt || null,
       dev_otp_preview: !isConfirmed ? record.otp : undefined,
       confirm_url: !isConfirmed
-        ? `${process.env.BACKEND_ORIGIN || 'http://localhost:3001'}/api/components/Register/confirm-staff?email=${encodeURIComponent(record.email)}&token=${encodeURIComponent(record.token)}`
+        ? `${getBackendOrigin()}/api/components/Register/confirm-staff?email=${encodeURIComponent(record.email)}&token=${encodeURIComponent(record.token)}`
         : undefined
     };
   }

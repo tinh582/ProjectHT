@@ -21,7 +21,22 @@ import slotInfo from './src/components/shared/SlotInfoDialog.js';
 export function createApp(clients) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+  const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/+$/, '');
+        if (allowedOrigins.includes('*') || allowedOrigins.includes(normalized)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      }
+    })
+  );
   app.use(express.json({ limit: '10mb' }));
   app.use((req, res, next) => {
     req.db = clients.db;
