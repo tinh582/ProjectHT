@@ -312,7 +312,7 @@ export default function Register({ onSwitchToLogin, onSwitchToLanding, onRegiste
                   />
                 </label>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <label>
                     Số điện thoại (Đúng 10 số)
                     <input

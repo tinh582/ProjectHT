@@ -28,7 +28,7 @@ export default function NotificationMenu({
       </span>
       {unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
       {isNotifOpen && (
-        <div className="notification-popover" style={{ minWidth: '320px' }}>
+        <div className="notification-popover">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <h4 className="notification-heading" style={{ margin: 0 }}>
               Thông báo & Phản hồi

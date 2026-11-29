@@ -551,6 +551,7 @@ export default function UserSupportCenter({ session, vehicles = [], prefill = nu
 
                     {/* Explicit Feedback & Reply Timestamps Box for Customer */}
                     <div
+                      className="mobile-stack-grid"
                       style={{
                         display: 'grid',
                         gridTemplateColumns: '1fr 1fr',

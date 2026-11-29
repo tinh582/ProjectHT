@@ -172,7 +172,7 @@ export default function UserProfileDialog({ session, onClose }) {
           <div style={{ padding: '30px', textAlign: 'center' }}>Đang tải thông tin...</div>
         ) : (
           <form onSubmit={handleSave}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+            <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
               <label>
                 Họ và tên
                 <input type="text" value={name} onChange={(event) => setName(event.target.value)} required />
@@ -217,7 +217,7 @@ export default function UserProfileDialog({ session, onClose }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+            <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
               <label>
                 Số điện thoại
                 <input

@@ -317,7 +317,7 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
         </div>
 
         {/* Visual Stepper Progress Bar */}
-        <div style={{
+        <div className="mobile-2col-grid" style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, 1fr)',
           gap: '12px',

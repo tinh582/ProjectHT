@@ -16,6 +16,7 @@ import {
 export default function AdminDashboard({ session, onBackToLanding }) {
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'admin'}`;
   const [activeTab, setActiveTab] = useState('pricing');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
 
@@ -95,6 +96,7 @@ export default function AdminDashboard({ session, onBackToLanding }) {
   );
 
   const handleSelectAdminTab = (tab) => {
+    setMobileNavOpen(false);
     setActiveTab(tab);
     const tabNotifIds = notifications
       .filter((n) => n?.id && classifyAdminNotificationTab(n) === tab)
@@ -111,12 +113,48 @@ export default function AdminDashboard({ session, onBackToLanding }) {
     window.location.reload();
   };
 
+  const adminTabLabel =
+    activeTab === 'map'
+      ? 'Bãi đỗ'
+      : activeTab === 'users'
+      ? 'Người dùng'
+      : activeTab === 'pricing'
+      ? 'Bảng giá'
+      : activeTab === 'payments'
+      ? 'Thanh toán'
+      : 'Báo cáo';
+
   return (
-    <div id="workspace">
-      <aside>
-        <a className="logo" href="/" onClick={(e) => { e.preventDefault(); onBackToLanding?.(); }}>
-          HT<span> PARKING</span>
-        </a>
+    <div id="workspace" className="has-mobile-bottom-nav">
+      {mobileNavOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={mobileNavOpen ? 'is-mobile-open' : ''}>
+        <div className="sidebar-brand-row">
+          <a
+            className="logo"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileNavOpen(false);
+              onBackToLanding?.();
+            }}
+          >
+            HT<span> PARKING</span>
+          </a>
+          <button
+            type="button"
+            className="mobile-drawer-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
         <p className="nav-label">QUẢN TRỊ VIÊN</p>
         <div
           className={`nav-item ${activeTab === 'map' ? 'active' : ''}`}
@@ -167,15 +205,29 @@ export default function AdminDashboard({ session, onBackToLanding }) {
       
       <div className="main">
         <header>
-          <span>Cổng Admin <b>/ {activeTab}</b></span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-left-mobile">
             <button
-              className="text-button"
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
+              ☰
+            </button>
+            <span className="header-breadcrumb">
+              <span className="header-portal-label">Cổng Admin </span>
+              <b>/ {adminTabLabel}</b>
+            </span>
+          </div>
+          <div className="header-actions-bar">
+            <button
+              className="text-button header-home-btn"
               onClick={onBackToLanding}
               style={{ fontWeight: 600, color: '#0f172a' }}
               title="Quay lại Trang chủ"
             >
-              🏠 Về Trang chủ
+              <span>🏠</span>
+              <span className="header-btn-label"> Về Trang chủ</span>
             </button>
             <NotificationMenu
               notifications={notifications}
@@ -195,6 +247,54 @@ export default function AdminDashboard({ session, onBackToLanding }) {
           {activeTab === 'reports' && <AdminReports />}
         </main>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Điều hướng nhanh Quản trị viên">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'map' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('map')}
+        >
+          <span className="mbn-icon">▣</span>
+          <span className="mbn-label">Bãi đỗ</span>
+          {tabBadges.map > 0 && <span className="mbn-badge">{tabBadges.map}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'users' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('users')}
+        >
+          <span className="mbn-icon">👥</span>
+          <span className="mbn-label">Tài khoản</span>
+          {tabBadges.users > 0 && <span className="mbn-badge">{tabBadges.users}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'pricing' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('pricing')}
+        >
+          <span className="mbn-icon">💰</span>
+          <span className="mbn-label">Bảng giá</span>
+          {tabBadges.pricing > 0 && <span className="mbn-badge">{tabBadges.pricing}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'payments' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('payments')}
+        >
+          <span className="mbn-icon">💳</span>
+          <span className="mbn-label">Thanh toán</span>
+          {tabBadges.payments > 0 && <span className="mbn-badge">{tabBadges.payments}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'reports' ? 'active' : ''}`}
+          onClick={() => handleSelectAdminTab('reports')}
+        >
+          <span className="mbn-icon">📊</span>
+          <span className="mbn-label">Báo cáo</span>
+          {tabBadges.reports > 0 && <span className="mbn-badge">{tabBadges.reports}</span>}
+        </button>
+      </nav>
     </div>
   );
 }

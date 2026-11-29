@@ -371,7 +371,7 @@ export default function AdminPricing() {
           <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '10px', color: '#0f172a' }}>
             ＋ Tạo gói cước mới
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '12px' }}>
+          <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '12px' }}>
             <label>
               Tên gói cước *
               <input
@@ -586,7 +586,7 @@ export default function AdminPricing() {
                 />
               </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <label>
                   Đơn giá (VNĐ) *
                   <input

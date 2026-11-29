@@ -654,7 +654,7 @@ export default function AdminZones() {
           >
             <h3 className="users-dialog-title">＋ Thêm Khu vực Đỗ xe & Cấu hình Hạ tầng</h3>
             <form onSubmit={handleAddZone}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <label>
                   Tên khu vực *
                   <input
@@ -687,7 +687,7 @@ export default function AdminZones() {
                 </label>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
                 <label>
                   💧 Hệ thống thoát nước chống ngập
                   <input
@@ -743,7 +743,7 @@ export default function AdminZones() {
           >
             <h3 className="users-dialog-title">✏️ Sửa Khu vực & Hạ tầng Kỹ thuật: {editingZone.zone_name}</h3>
             <form onSubmit={handleSaveEditZone}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <label>
                   Tên khu vực *
                   <input
@@ -775,7 +775,7 @@ export default function AdminZones() {
                 </label>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '12px' }}>
                 <label>
                   💧 Hệ thống thoát nước chống ngập
                   <input
@@ -882,7 +882,7 @@ export default function AdminZones() {
             </div>
 
             <form onSubmit={handleSaveSlot}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="mobile-stack-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <label>
                   Mã ô đỗ (Slot Name) *
                   <input

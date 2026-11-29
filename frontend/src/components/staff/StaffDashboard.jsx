@@ -16,6 +16,7 @@ import {
 export default function StaffDashboard({ session, onBackToLanding }) {
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'staff'}`;
   const [activeTab, setActiveTab] = useState('checkin');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
   const [staffStatus, setStaffStatus] = useState({
@@ -95,6 +96,7 @@ export default function StaffDashboard({ session, onBackToLanding }) {
   );
 
   const handleSelectStaffTab = (tab) => {
+    setMobileNavOpen(false);
     setActiveTab(tab);
     const tabNotifIds = notifications
       .filter((n) => n?.id && classifyStaffNotificationTab(n) === tab)
@@ -210,12 +212,48 @@ export default function StaffDashboard({ session, onBackToLanding }) {
     window.location.reload();
   };
 
+  const staffTabLabel =
+    activeTab === 'camera'
+      ? 'Giám sát Camera'
+      : activeTab === 'map'
+      ? 'Bãi đỗ'
+      : activeTab === 'exception'
+      ? 'Xử lý lỗi'
+      : activeTab === 'support'
+      ? 'Hỗ trợ KH'
+      : 'Check in/out';
+
   return (
-    <div id="workspace">
-      <aside>
-        <a className="logo" href="/" onClick={(e) => { e.preventDefault(); onBackToLanding?.(); }}>
-          HT<span> PARKING</span>
-        </a>
+    <div id="workspace" className="has-mobile-bottom-nav">
+      {mobileNavOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={mobileNavOpen ? 'is-mobile-open' : ''}>
+        <div className="sidebar-brand-row">
+          <a
+            className="logo"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileNavOpen(false);
+              onBackToLanding?.();
+            }}
+          >
+            HT<span> PARKING</span>
+          </a>
+          <button
+            type="button"
+            className="mobile-drawer-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
         <p className="nav-label">NHÂN VIÊN</p>
         <div className={`nav-item ${activeTab === 'camera' ? 'active' : ''}`} onClick={() => handleSelectStaffTab('camera')}>
           📹 <span>Giám sát Camera</span>
@@ -251,15 +289,29 @@ export default function StaffDashboard({ session, onBackToLanding }) {
       
       <div className="main">
         <header>
-          <span>Cổng Nhân viên <b>/ {activeTab}</b></span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-left-mobile">
             <button
-              className="text-button"
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
+              ☰
+            </button>
+            <span className="header-breadcrumb">
+              <span className="header-portal-label">Cổng Nhân viên </span>
+              <b>/ {staffTabLabel}</b>
+            </span>
+          </div>
+          <div className="header-actions-bar">
+            <button
+              className="text-button header-home-btn"
               onClick={onBackToLanding}
               style={{ fontWeight: 600, color: '#0f172a' }}
               title="Quay lại Trang chủ"
             >
-              🏠 Về Trang chủ
+              <span>🏠</span>
+              <span className="header-btn-label"> Về Trang chủ</span>
             </button>
             <NotificationMenu
               notifications={notifications}
@@ -372,6 +424,54 @@ export default function StaffDashboard({ session, onBackToLanding }) {
           )}
         </main>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Điều hướng nhanh Nhân viên">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'checkin' ? 'active' : ''}`}
+          onClick={() => handleSelectStaffTab('checkin')}
+        >
+          <span className="mbn-icon">⏱️</span>
+          <span className="mbn-label">Check-in</span>
+          {tabBadges.checkin > 0 && <span className="mbn-badge">{tabBadges.checkin}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'camera' ? 'active' : ''}`}
+          onClick={() => handleSelectStaffTab('camera')}
+        >
+          <span className="mbn-icon">📹</span>
+          <span className="mbn-label">Camera</span>
+          {tabBadges.camera > 0 && <span className="mbn-badge">{tabBadges.camera}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'map' ? 'active' : ''}`}
+          onClick={() => handleSelectStaffTab('map')}
+        >
+          <span className="mbn-icon">🗺️</span>
+          <span className="mbn-label">Bãi đỗ</span>
+          {tabBadges.map > 0 && <span className="mbn-badge">{tabBadges.map}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'exception' ? 'active' : ''}`}
+          onClick={() => handleSelectStaffTab('exception')}
+        >
+          <span className="mbn-icon">⚠️</span>
+          <span className="mbn-label">Sự cố</span>
+          {tabBadges.exception > 0 && <span className="mbn-badge">{tabBadges.exception}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'support' ? 'active' : ''}`}
+          onClick={() => handleSelectStaffTab('support')}
+        >
+          <span className="mbn-icon">🎧</span>
+          <span className="mbn-label">Hỗ trợ</span>
+          {tabBadges.support > 0 && <span className="mbn-badge">{tabBadges.support}</span>}
+        </button>
+      </nav>
     </div>
   );
 }

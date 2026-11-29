@@ -39,6 +39,7 @@ export default function Dashboard({ session, onBackToLanding }) {
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
   const [seenTicketReplies, setSeenTicketReplies] = useState(() => loadSeenSet(replyStorageKey));
   const [activeTab, setActiveTab] = useState('vehicles');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [checkingSub, setCheckingSub] = useState(true);
   const [lockNotice, setLockNotice] = useState(null);
@@ -242,6 +243,7 @@ export default function Dashboard({ session, onBackToLanding }) {
   };
 
   const handleTabClick = (tab) => {
+    setMobileNavOpen(false);
     if ((tab === 'vehicles' || tab === 'history') && !hasActivePlan) {
       setLockNotice('Khách hàng mới cần thanh toán gói cước trước khi truy cập vào dịch vụ phương tiện và lịch sử đỗ xe.');
       setActiveTab('payment');
@@ -322,18 +324,36 @@ export default function Dashboard({ session, onBackToLanding }) {
       onLogout={handleLogout}
     />
   ) : (
-    <div id="workspace">
-      <aside>
-        <a
-          className="logo"
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onBackToLanding?.();
-          }}
-        >
-          HT<span> PARKING</span>
-        </a>
+    <div id="workspace" className="has-mobile-bottom-nav">
+      {mobileNavOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={mobileNavOpen ? 'is-mobile-open' : ''}>
+        <div className="sidebar-brand-row">
+          <a
+            className="logo"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileNavOpen(false);
+              onBackToLanding?.();
+            }}
+          >
+            HT<span> PARKING</span>
+          </a>
+          <button
+            type="button"
+            className="mobile-drawer-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
         <p className="nav-label">KHÔNG GIAN CỦA BẠN</p>
         <div
           className={`nav-item ${activeTab === 'vehicles' ? 'active' : ''} ${!hasActivePlan ? 'is-nav-locked' : ''}`}
@@ -389,35 +409,47 @@ export default function Dashboard({ session, onBackToLanding }) {
 
       <div className="main">
         <header>
-          <span>
-            Cổng khách hàng{' '}
-            <b>
-              /{' '}
-              {activeTab === 'vehicles'
-                ? 'Phương tiện'
-                : activeTab === 'history'
-                ? 'Lịch sử ra/vào'
-                : activeTab === 'support'
-                ? 'Hỗ trợ & Báo chiếm ô'
-                : 'Gia hạn & Đổi gói'}
-            </b>
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="header-left-mobile">
             <button
-              className="text-button"
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
+              ☰
+            </button>
+            <span className="header-breadcrumb">
+              <span className="header-portal-label">Cổng khách hàng </span>
+              <b>
+                /{' '}
+                {activeTab === 'vehicles'
+                  ? 'Phương tiện'
+                  : activeTab === 'history'
+                  ? 'Lịch sử ra/vào'
+                  : activeTab === 'support'
+                  ? 'Hỗ trợ'
+                  : 'Gia hạn gói'}
+              </b>
+            </span>
+          </div>
+          <div className="header-actions-bar">
+            <button
+              className="text-button header-profile-btn"
               onClick={() => setShowProfileDialog(true)}
               style={{ fontWeight: 600, color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}
               title="Cập nhật thông tin hồ sơ cá nhân"
             >
-              👤 Hồ sơ cá nhân
+              <span>👤</span>
+              <span className="header-btn-label">Hồ sơ cá nhân</span>
             </button>
             <button
-              className="text-button"
+              className="text-button header-home-btn"
               onClick={onBackToLanding}
               style={{ fontWeight: 600, color: '#0f172a' }}
               title="Quay lại Trang chủ"
             >
-              🏠 Về Trang chủ
+              <span>🏠</span>
+              <span className="header-btn-label"> Về Trang chủ</span>
             </button>
             <NotificationMenu
               notifications={notifications}
@@ -644,6 +676,45 @@ export default function Dashboard({ session, onBackToLanding }) {
           {showProfileDialog && <UserProfileDialog session={session} onClose={() => setShowProfileDialog(false)} />}
         </main>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Điều hướng nhanh Khách hàng">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'vehicles' ? 'active' : ''}`}
+          onClick={() => handleTabClick('vehicles')}
+        >
+          <span className="mbn-icon">{hasActivePlan ? '🚗' : '🔒'}</span>
+          <span className="mbn-label">Xe của tôi</span>
+          {tabBadges.vehicles > 0 && <span className="mbn-badge">{tabBadges.vehicles}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'history' ? 'active' : ''}`}
+          onClick={() => handleTabClick('history')}
+        >
+          <span className="mbn-icon">🕒</span>
+          <span className="mbn-label">Lịch sử</span>
+          {tabBadges.history > 0 && <span className="mbn-badge">{tabBadges.history}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'payment' ? 'active' : ''}`}
+          onClick={() => handleTabClick('payment')}
+        >
+          <span className="mbn-icon">💳</span>
+          <span className="mbn-label">Gia hạn</span>
+          {tabBadges.payment > 0 && <span className="mbn-badge">{tabBadges.payment}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${activeTab === 'support' ? 'active' : ''}`}
+          onClick={() => handleTabClick('support')}
+        >
+          <span className="mbn-icon">💬</span>
+          <span className="mbn-label">Hỗ trợ</span>
+          {tabBadges.support > 0 && <span className="mbn-badge">{tabBadges.support}</span>}
+        </button>
+      </nav>
     </div>
   );
 }

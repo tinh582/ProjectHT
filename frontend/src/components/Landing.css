@@ -1221,8 +1221,30 @@
 }
 
 /* ============================================================ */
-/* 11. RESPONSIVE BREAKPOINTS                                   */
+/* 11. MOBILE NAVIGATION & RESPONSIVE BREAKPOINTS               */
 /* ============================================================ */
+.ht-brand-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ht-mobile-menu-btn,
+.ht-mobile-close-btn,
+.ht-mobile-brand,
+.ht-mobile-tabs,
+.ht-mobile-backdrop {
+  display: none;
+}
+
+.topbar-left-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 @media (max-width: 1024px) {
   .content-panel-grid {
     grid-template-columns: 1fr;
@@ -1232,28 +1254,302 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .ht-layout {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .ht-sidebar {
     width: 100%;
-    min-width: 100%;
-    max-width: 100%;
     height: auto;
-    border-right: none;
-    border-bottom: 1px solid #e2e8f0;
+    min-height: 100dvh;
+    max-height: none;
+    overflow: visible;
+    flex-direction: column;
   }
+
+  .ht-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 90;
+  }
+
+  .ht-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86vw);
+    min-width: 0;
+    max-width: 86vw;
+    height: 100dvh;
+    z-index: 100;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow-y: auto;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+    padding: 18px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ht-sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+
+  .ht-mobile-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 16px;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    flex-shrink: 0;
+  }
+
   .ht-main-stage {
+    width: 100%;
     height: auto;
+    min-height: 100dvh;
     overflow-y: visible;
   }
+
+  .ht-topbar {
+    height: 58px;
+    min-height: 58px;
+    padding: 0 12px;
+    gap: 8px;
+    z-index: 40;
+  }
+
+  .ht-mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .ht-mobile-brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .ht-mobile-brand .logo-ht {
+    font-size: 1.15rem;
+  }
+
+  .ht-mobile-brand .logo-parking {
+    font-size: 0.95rem;
+  }
+
+  .topbar-breadcrumb {
+    display: none;
+  }
+
+  .topbar-user-section {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .guest-action-bar {
+    gap: 6px;
+  }
+
+  .guest-action-bar .ht-btn-outline,
+  .guest-action-bar .ht-btn-solid,
+  .user-profile-bar .ht-btn-solid,
+  .user-profile-bar .ht-btn-ghost {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .user-profile-bar {
+    gap: 6px;
+  }
+
+  .user-text-info {
+    display: none;
+  }
+
+  /* Horizontal quick tab pills */
+  .ht-mobile-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 9px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    position: sticky;
+    top: 58px;
+    z-index: 35;
+  }
+
+  .ht-mobile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ht-mobile-tab-pill {
+    flex-shrink: 0;
+    padding: 7px 13px;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ht-mobile-tab-pill.active {
+    background: #059669;
+    border-color: #059669;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+  }
+
+  .ht-trust-banner {
+    padding: 8px 12px;
+    gap: 8px 14px;
+    font-size: 0.73rem;
+    justify-content: flex-start;
+  }
+
+  .ht-workspace-body {
+    padding: 16px 12px 32px;
+  }
+
+  .hero-section {
+    margin-bottom: 18px;
+  }
+
+  .hero-badge-tag {
+    font-size: 0.7rem;
+    line-height: 1.35;
+    padding: 4px 10px;
+  }
+
+  .hero-heading {
+    font-size: 1.32rem;
+    line-height: 1.32;
+  }
+
+  .hero-desc {
+    font-size: 0.87rem;
+    margin-bottom: 14px;
+  }
+
+  .hero-metrics-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .metric-box {
+    padding: 11px 12px;
+  }
+
+  .metric-val {
+    font-size: 1.15rem;
+  }
+
+  .metric-lbl {
+    font-size: 0.72rem;
+  }
+
+  .content-panel-grid {
+    gap: 14px;
+  }
+
+  .panel-card {
+    padding: 16px 14px;
+  }
+
+  .panel-title {
+    font-size: 1rem;
+    margin-bottom: 12px;
+  }
+
+  .cta-action-group {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+
+  .cta-action-group > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .pricing-cards-container {
     grid-template-columns: 1fr;
   }
+
   .vietqr-preview-box {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .qr-card {
+    margin: 0 auto;
+  }
+
+  .comparison-table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .comp-row {
+    min-width: 440px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+  }
+
+  .slot-grid-layout {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .security-specs-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .hotline-number-large {
+    font-size: 1.65rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .guest-action-bar .ht-btn-solid {
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ht-mobile-brand .logo-parking {
+    display: none;
+  }
+  .slot-grid-layout {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mini-flow-steps {
+    grid-template-columns: 1fr;
   }
 }
 

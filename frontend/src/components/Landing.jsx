@@ -11,6 +11,7 @@ export default function Landing({
   onLogout
 }) {
   const [activeTab, setActiveTab] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [simGate, setSimGate] = useState('entry'); // 'entry' | 'exit'
   const [weatherSim, setWeatherSim] = useState('normal'); // 'normal' | 'storm'
   const [selectedFloor, setSelectedFloor] = useState('B1'); // 'B1' | 'B2'
@@ -175,15 +176,32 @@ export default function Landing({
 
   return (
     <div className="ht-layout">
+      {mobileMenuOpen && (
+        <div
+          className="ht-mobile-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       {/* ============================================================ */}
       {/* 1. LEFT NAVIGATION SIDEBAR                                   */}
       {/* ============================================================ */}
-      <aside className="ht-sidebar">
+      <aside className={`ht-sidebar ${mobileMenuOpen ? 'is-mobile-open' : ''}`}>
         {/* Brand Header */}
         <div className="ht-brand-box">
-          <div className="ht-brand-logo">
-            <span className="logo-ht">HT</span>
-            <span className="logo-parking">PARKING</span>
+          <div className="ht-brand-header-row">
+            <div className="ht-brand-logo">
+              <span className="logo-ht">HT</span>
+              <span className="logo-parking">PARKING</span>
+            </div>
+            <button
+              type="button"
+              className="ht-mobile-close-btn"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Đóng menu"
+            >
+              ✕
+            </button>
           </div>
           <div className="ht-brand-tag">Bãi đỗ xe thông minh & Chống ngập chuẩn ISO</div>
           <div className="ht-live-badge">
@@ -203,7 +221,10 @@ export default function Landing({
                 aria-selected={isActive}
                 id={`ht-tab-${item.id}`}
                 className={`ht-nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => setActiveTab(idx)}
+                onClick={() => {
+                  setActiveTab(idx);
+                  setMobileMenuOpen(false);
+                }}
               >
                 <span className="nav-item-icon">
                   {idx === 0 && (
@@ -279,10 +300,24 @@ export default function Landing({
       <div className="ht-main-stage">
         {/* Topbar */}
         <header className="ht-topbar">
-          <div className="topbar-breadcrumb">
-            <span className="crumb-main">Hệ thống Quản lý Bãi đỗ xe HT Parking</span>
-            <span className="crumb-sep">/</span>
-            <span className="crumb-sub">{current.menuTitle}</span>
+          <div className="topbar-left-group">
+            <button
+              type="button"
+              className="ht-mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
+              ☰
+            </button>
+            <div className="ht-mobile-brand">
+              <span className="logo-ht">HT</span>
+              <span className="logo-parking">PARKING</span>
+            </div>
+            <div className="topbar-breadcrumb">
+              <span className="crumb-main">Hệ thống Quản lý Bãi đỗ xe HT Parking</span>
+              <span className="crumb-sep">/</span>
+              <span className="crumb-sub">{current.menuTitle}</span>
+            </div>
           </div>
 
           <div className="topbar-user-section">
@@ -336,6 +371,22 @@ export default function Landing({
             )}
           </div>
         </header>
+
+        {/* Mobile Quick Tab Pills */}
+        <div className="ht-mobile-tabs" role="tablist" aria-label="Điều hướng nhanh">
+          {menuItems.map((item, idx) => (
+            <button
+              key={`mob-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === idx}
+              className={`ht-mobile-tab-pill ${activeTab === idx ? 'active' : ''}`}
+              onClick={() => setActiveTab(idx)}
+            >
+              {item.menuTitle}
+            </button>
+          ))}
+        </div>
 
         {/* Live Facility Trust Banner */}
         <div className="ht-trust-banner">
