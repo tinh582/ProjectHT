@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import cors from 'cors';
 import { authenticate, allowRoles } from './src/auth.js';
 import { aiErrorHandlerMiddleware } from './src/aiErrorHandler.js';
