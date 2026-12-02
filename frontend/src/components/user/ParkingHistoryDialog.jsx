@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
+  const [zoomImage, setZoomImage] = useState(null);
+
   const formatTime = (ts) => {
     if (!ts) return '-';
     try {
@@ -31,7 +33,7 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
-      <div className="dialog-content md parking-history-modal" onClick={e => e.stopPropagation()}>
+      <div className="dialog-content lg parking-history-modal" onClick={e => e.stopPropagation()}>
         <div className="parking-history-header">
           <div>
             <p className="eyebrow">NHẬT KÝ RA VÀO BÃI ĐỖ</p>
@@ -43,7 +45,7 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
         </div>
 
         <p className="users-dialog-desc" style={{ marginTop: '8px', marginBottom: '16px' }}>
-          Chi tiết các lần xe bắt đầu vào đỗ và rời khỏi bãi xe.
+          Chi tiết các lần xe bắt đầu vào đỗ, rời khỏi bãi xe kèm ảnh chụp biển số tại cổng kiểm soát AI.
         </p>
 
         {(!sessions || sessions.length === 0) ? (
@@ -60,6 +62,7 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
                   <th>Thời gian vào</th>
                   <th>Thời gian ra</th>
                   <th>Thời lượng đỗ</th>
+                  <th>Ảnh biển số (Vào / Ra)</th>
                 </tr>
               </thead>
               <tbody>
@@ -89,6 +92,35 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
                       <td>
                         <span className="history-duration">{calculateDuration(s.entry_time, s.exit_time)}</span>
                       </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                          {s.entry_image ? (
+                            <button
+                              type="button"
+                              onClick={() => setZoomImage({ src: s.entry_image, label: `Ảnh vào bãi • ${vehicle.plate} (${formatTime(s.entry_time)})` })}
+                              title="Bấm để phóng to ảnh biển số khi vào bãi"
+                              style={{ padding: 0, background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer', display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}
+                            >
+                              <img src={s.entry_image} alt="Ảnh vào" style={{ width: '58px', height: '38px', objectFit: 'cover', display: 'block' }} />
+                              <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#047857', background: '#ecfdf5', width: '100%', textAlign: 'center', padding: '1px 2px' }}>Vào</span>
+                            </button>
+                          ) : null}
+                          {s.exit_image ? (
+                            <button
+                              type="button"
+                              onClick={() => setZoomImage({ src: s.exit_image, label: `Ảnh ra bãi • ${vehicle.plate} (${formatTime(s.exit_time)})` })}
+                              title="Bấm để phóng to ảnh biển số khi ra bãi"
+                              style={{ padding: 0, background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer', display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}
+                            >
+                              <img src={s.exit_image} alt="Ảnh ra" style={{ width: '58px', height: '38px', objectFit: 'cover', display: 'block' }} />
+                              <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#1d4ed8', background: '#eff6ff', width: '100%', textAlign: 'center', padding: '1px 2px' }}>Ra</span>
+                            </button>
+                          ) : null}
+                          {!s.entry_image && !s.exit_image && (
+                            <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>Nhập tay</span>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -100,6 +132,32 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
         <div className="users-dialog-actions" style={{ marginTop: '20px' }}>
           <button type="button" className="secondary" onClick={onClose}>Đóng</button>
         </div>
+
+        {zoomImage && (
+          <div
+            className="dialog-overlay"
+            style={{ zIndex: 1400 }}
+            onClick={() => setZoomImage(null)}
+          >
+            <div
+              className="dialog-content sm"
+              style={{ maxWidth: '520px', textAlign: 'center' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <p style={{ margin: '0 0 10px', fontWeight: 700, fontSize: '13.5px', color: '#0f172a' }}>
+                📸 {zoomImage.label}
+              </p>
+              <img
+                src={zoomImage.src}
+                alt={zoomImage.label}
+                style={{ width: '100%', maxHeight: '360px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+              />
+              <div style={{ marginTop: '12px' }}>
+                <button type="button" className="secondary" onClick={() => setZoomImage(null)}>Đóng ảnh</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

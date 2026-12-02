@@ -31,6 +31,7 @@ export default function Dashboard({ session, onBackToLanding }) {
   // All user parking history
   const [allSessions, setAllSessions] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyZoomImg, setHistoryZoomImg] = useState(null);
 
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'guest'}`;
   const replyStorageKey = `ht_seen_replies_${session?.user?.id || 'guest'}`;
@@ -589,6 +590,7 @@ export default function Dashboard({ session, onBackToLanding }) {
                           <th>Thời gian vào bãi</th>
                           <th>Thời gian ra bãi</th>
                           <th>Thời lượng đỗ</th>
+                          <th>Ảnh biển số (Vào / Ra)</th>
                           <th>Trạng thái</th>
                         </tr>
                       </thead>
@@ -618,6 +620,33 @@ export default function Dashboard({ session, onBackToLanding }) {
                               </td>
                               <td>
                                 <span className="history-duration">{calculateDuration(s.entry_time, s.exit_time)}</span>
+                              </td>
+                              <td>
+                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                  {s.entry_image && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setHistoryZoomImg({ src: s.entry_image, label: `Ảnh vào bãi • ${s.vehicle?.plate || ''}` })}
+                                      style={{ padding: 0, background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer' }}
+                                      title="Phóng to ảnh vào bãi"
+                                    >
+                                      <img src={s.entry_image} alt="Ảnh vào" style={{ width: '50px', height: '32px', objectFit: 'cover', display: 'block' }} />
+                                    </button>
+                                  )}
+                                  {s.exit_image && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setHistoryZoomImg({ src: s.exit_image, label: `Ảnh ra bãi • ${s.vehicle?.plate || ''}` })}
+                                      style={{ padding: 0, background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer' }}
+                                      title="Phóng to ảnh ra bãi"
+                                    >
+                                      <img src={s.exit_image} alt="Ảnh ra" style={{ width: '50px', height: '32px', objectFit: 'cover', display: 'block' }} />
+                                    </button>
+                                  )}
+                                  {!s.entry_image && !s.exit_image && (
+                                    <span style={{ fontSize: '11px', color: '#94a3b8' }}>—</span>
+                                  )}
+                                </div>
                               </td>
                               <td>
                                 {isActive ? (
@@ -674,6 +703,23 @@ export default function Dashboard({ session, onBackToLanding }) {
           )}
 
           {showProfileDialog && <UserProfileDialog session={session} onClose={() => setShowProfileDialog(false)} />}
+          {historyZoomImg && (
+            <div className="dialog-overlay" style={{ zIndex: 1400 }} onClick={() => setHistoryZoomImg(null)}>
+              <div className="dialog-content sm" style={{ maxWidth: '520px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                <p style={{ margin: '0 0 10px', fontWeight: 700, fontSize: '13.5px', color: '#0f172a' }}>
+                  📸 {historyZoomImg.label}
+                </p>
+                <img
+                  src={historyZoomImg.src}
+                  alt={historyZoomImg.label}
+                  style={{ width: '100%', maxHeight: '360px', objectFit: 'contain', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                />
+                <div style={{ marginTop: '12px' }}>
+                  <button type="button" className="secondary" onClick={() => setHistoryZoomImg(null)}>Đóng ảnh</button>
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 

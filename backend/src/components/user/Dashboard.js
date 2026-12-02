@@ -461,13 +461,24 @@ router.get('/vehicles/:userId', async (req, res) => {
 
   if (data && data.length > 0) {
     const vIds = data.map((v) => v.id);
-    const { data: sessions, error: sessionErr } = await runSql(
+    let { data: sessions, error: sessionErr } = await runSql(
       req.db,
-      `SELECT id, vehicle_id, entry_time, exit_time, status, created_at
+      `SELECT id, vehicle_id, entry_time, exit_time, status, created_at, entry_image, exit_image
        FROM public.parking_sessions
        WHERE vehicle_id IN ${sqlList(vIds)}
        ORDER BY entry_time DESC;`
     );
+    if (sessionErr) {
+      const fb = await runSql(
+        req.db,
+        `SELECT id, vehicle_id, entry_time, exit_time, status, created_at
+         FROM public.parking_sessions
+         WHERE vehicle_id IN ${sqlList(vIds)}
+         ORDER BY entry_time DESC;`
+      );
+      sessions = fb.data;
+      sessionErr = fb.error;
+    }
 
     if (!sessionErr && sessions) {
       for (const s of sessions) {
@@ -508,14 +519,26 @@ router.get('/sessions/:userId', async (req, res) => {
   const vMap = new Map(userVehicles.map((v) => [v.id, v]));
   const vIds = userVehicles.map((v) => v.id);
 
-  const { data: sessions, error: sErr } = await runSql(
+  let { data: sessions, error: sErr } = await runSql(
     req.db,
-    `SELECT id, vehicle_id, entry_time, exit_time, status, created_at
+    `SELECT id, vehicle_id, entry_time, exit_time, status, created_at, entry_image, exit_image
      FROM public.parking_sessions
      WHERE vehicle_id IN ${sqlList(vIds)}
      ORDER BY entry_time DESC
      LIMIT 100;`
   );
+  if (sErr) {
+    const fb = await runSql(
+      req.db,
+      `SELECT id, vehicle_id, entry_time, exit_time, status, created_at
+       FROM public.parking_sessions
+       WHERE vehicle_id IN ${sqlList(vIds)}
+       ORDER BY entry_time DESC
+       LIMIT 100;`
+    );
+    sessions = fb.data;
+    sErr = fb.error;
+  }
 
   if (sErr) throw sErr;
 

@@ -73,7 +73,10 @@ export default function StaffCheckin() {
       const response = await apiFetch('/api/components/staff/StaffCheckin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plateInput })
+        body: JSON.stringify({
+          plateInput,
+          capturedImage: imagePreview || null
+        })
       });
       const data = await response.json();
       if (response.ok) {

@@ -19,7 +19,7 @@ export default function StaffCamera() {
   const [isBarrierBusy, setIsBarrierBusy] = useState(false);
   const [cameraEvents, setCameraEvents] = useState([]);
 
-  const triggerBarrier = useCallback(async (plate, eventId = null) => {
+  const triggerBarrier = useCallback(async (plate, eventId = null, capturedImage = null) => {
     if (!plate) return;
     setIsBarrierBusy(true);
     setBarrierStatus(null);
@@ -27,7 +27,10 @@ export default function StaffCamera() {
       const response = await apiFetch('/api/components/staff/StaffCheckin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plateInput: plate }),
+        body: JSON.stringify({
+          plateInput: plate,
+          capturedImage: capturedImage || null
+        }),
       });
       const data = await response.json();
       if (response.ok) {
@@ -109,7 +112,7 @@ export default function StaffCamera() {
             setCameraEvents((prev) => [newEvent, ...prev].slice(0, 20));
 
             if (autoBarrier) {
-              await triggerBarrier(detectedPlate, evId);
+              await triggerBarrier(detectedPlate, evId, base64Image);
             }
           }
         } else {
@@ -260,7 +263,7 @@ export default function StaffCamera() {
                     type="button"
                     className="primary"
                     style={{ width: '100%', marginTop: '10px' }}
-                    onClick={() => triggerBarrier(lastCapture.plate, cameraEvents[0]?.id)}
+                    onClick={() => triggerBarrier(lastCapture.plate, cameraEvents[0]?.id, lastCapture.image)}
                     disabled={isBarrierBusy}
                   >
                     {isBarrierBusy ? '⏳ Đang gửi lệnh barie...' : `🚧 Xác nhận Barie (${lastCapture.plate})`}
