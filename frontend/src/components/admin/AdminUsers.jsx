@@ -963,7 +963,8 @@ export default function AdminUsers({ session }) {
                       <ul className="users-detail-list">
                         {detailData.vehicles.map((v) => (
                           <li key={v.id}>
-                            <b>{v.license_plate}</b> ({v.type === 'car' ? 'Ô tô' : 'Xe máy'})
+                            <b>{v.plate || v.license_plate}</b> ({v.type === 'car' || v.type === 'Ô tô' ? 'Ô tô' : 'Xe máy'}
+                            {v.brand ? ` • ${v.brand}${v.model ? ` ${v.model}` : ''}` : ''})
                           </li>
                         ))}
                       </ul>
@@ -980,7 +981,7 @@ export default function AdminUsers({ session }) {
                       <ul className="users-detail-list">
                         {detailData.slots.map((s) => (
                           <li key={s.id}>
-                            Ô <b>{s.id}</b> • Trạng thái: <b className="users-detail-active">{s.status}</b>
+                            Ô <b>{s.slot_name || s.id}</b> • Trạng thái: <b className="users-detail-active">{s.status === 'occupied' ? 'Đang đỗ' : s.status === 'rented' ? 'Đã thuê' : s.status}</b>
                           </li>
                         ))}
                       </ul>
@@ -1009,7 +1010,7 @@ export default function AdminUsers({ session }) {
                       <tbody>
                         {detailData.transactions.map((tx) => (
                           <tr key={tx.id}>
-                            <td>#{String(tx.id).slice(0, 8)}</td>
+                            <td>#{String(tx.id).length > 10 ? `${String(tx.id).slice(0, 4)}…${String(tx.id).slice(-4)}` : String(tx.id)}</td>
                             <td className="users-tx-amount">{Number(tx.amount || 0).toLocaleString('vi-VN')}đ</td>
                             <td>
                               {tx.cycle_start

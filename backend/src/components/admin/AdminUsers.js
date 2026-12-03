@@ -120,53 +120,57 @@ router.get('/:id/details', async (req, res) => {
 
   let vehicles = [];
   try {
-    const { data } = await runSql(
+    const { data, error } = await runSql(
       req.db,
-      `SELECT id, license_plate, type, created_at
+      `SELECT id, plate, type, brand, model, color, created_at
        FROM public.vehicles
        WHERE user_id = ${sqlVal(id)}
        ORDER BY created_at DESC;`
     );
-    vehicles = data || [];
+    if (error) throw error;
+    vehicles = (data || []).map((v) => ({
+      ...v,
+      license_plate: v.plate || v.license_plate || ''
+    }));
   } catch {
     vehicles = [];
   }
 
   let slots = [];
   try {
-    const { data } = await runSql(
+    const { data, error } = await runSql(
       req.db,
-      `SELECT id, status, vehicle_type, vehicle_id, assigned_user_id, reserved_until
+      `SELECT id, zone_id, slot_name, status, vehicle_id
        FROM public.parking_slots;`
     );
+    if (error) throw error;
     const vehicleIds = new Set(vehicles.map((v) => v.id));
-    slots = (data || []).filter(
-      (s) => s.assigned_user_id === id || (s.vehicle_id && vehicleIds.has(s.vehicle_id))
-    );
+    slots = (data || []).filter((s) => s.vehicle_id && vehicleIds.has(s.vehicle_id));
   } catch {
     slots = [];
   }
 
   let transactions = [];
   try {
-    const { data } = await runSql(
+    const { data, error } = await runSql(
       req.db,
-      `SELECT id, amount, status, created_at, confirmed_at, cycle_start, cycle_end, verified_by, proof_image, pricing_id
+      `SELECT id, plan_name, amount, payment_method, status, created_at, confirmed_at, cycle_start, cycle_end, verified_by
        FROM public.transactions
        WHERE user_id = ${sqlVal(id)}
        ORDER BY created_at DESC
-       LIMIT 10;`
+       LIMIT 15;`
     );
+    if (error) throw error;
     transactions = data || [];
   } catch {
     try {
       const { data } = await runSql(
         req.db,
-        `SELECT id, amount, status, created_at, confirmed_at, pricing_id
+        `SELECT id, plan_name, amount, status, created_at, confirmed_at
          FROM public.transactions
          WHERE user_id = ${sqlVal(id)}
          ORDER BY created_at DESC
-         LIMIT 10;`
+         LIMIT 15;`
       );
       transactions = data || [];
     } catch {

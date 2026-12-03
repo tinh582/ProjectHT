@@ -30,16 +30,15 @@ export default function Landing({
       try {
         const token = localStorage.getItem('token');
         if (!token) return;
-        const res = await fetch('/api/components/user/UserSlotPicker/car', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await apiFetch(`/api/components/user/UserSlotPicker/${encodeURIComponent('Ô tô')}`);
         if (res.ok && mounted) {
-          const data = await res.json().catch(() => ({}));
-          if (Array.isArray(data.slots) && data.slots.length > 0) {
-            const freeCars = data.slots.filter((s) => s.status === 'available').length;
+          const data = await res.json().catch(() => []);
+          const slotList = Array.isArray(data) ? data : (Array.isArray(data.slots) ? data.slots : []);
+          if (slotList.length > 0) {
+            const freeCars = slotList.filter((s) => s.status === 'empty' || s.status === 'available').length;
             setLiveStats((prev) => ({
               ...prev,
-              availableCarSlots: freeCars || prev.availableCarSlots,
+              availableCarSlots: freeCars,
               drainageStatus: data.infrastructure?.drainage || prev.drainageStatus
             }));
           }

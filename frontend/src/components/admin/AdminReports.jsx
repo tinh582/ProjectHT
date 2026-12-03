@@ -554,10 +554,10 @@ export default function AdminReports() {
               <tbody>
                 {visiblePayments.map((payment) => (
                   <tr key={payment.id}>
-                    <td>#{String(payment.id).slice(0, 8)}</td>
+                    <td>#{String(payment.id).length > 10 ? `${String(payment.id).slice(0, 4)}…${String(payment.id).slice(-4)}` : String(payment.id)}</td>
                     <td>
-                      <strong>{payment.customer_name || 'Chưa cập nhật tên'}</strong>
-                      <small style={{ display: 'block', color: '#64748b' }}>{payment.customer_email || '—'}</small>
+                      <strong>{payment.customer_name || payment.profiles?.name || 'Chưa cập nhật tên'}</strong>
+                      <small style={{ display: 'block', color: '#64748b' }}>{payment.customer_email || payment.profiles?.email || '—'}</small>
                     </td>
                     <td>
                       {payment.vehicle_category === 'car'

@@ -680,42 +680,56 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
                 </div>
 
                 <div className="activation-plans-list">
-                  {pricingConfigs.map((plan) => {
-                    const isSelected = selectedPlan?.id === plan.id;
-                    const isMoto = plan.plan_type.toLowerCase().includes('máy');
+                  {(() => {
+                    const selectedIsMoto = String(selectedVehicle?.type || '').toLowerCase().includes('máy');
+                    const matchedPlans = pricingConfigs.filter((p) => {
+                      const pMoto = String(p.plan_type || '').toLowerCase().includes('máy');
+                      return selectedIsMoto ? pMoto : !pMoto;
+                    });
+                    const displayPlans = matchedPlans.length > 0 ? matchedPlans : pricingConfigs;
+                    return displayPlans.map((plan) => {
+                      const isSelected = selectedPlan?.id === plan.id;
+                      const pName = String(plan.plan_type || '');
+                      const pLower = pName.toLowerCase();
+                      const isMoto = pLower.includes('máy');
+                      const isYear = pLower.includes('năm') || pLower.includes('365') || Number(plan.duration_days) >= 300;
+                      const isQuarter = pLower.includes('quý') || pLower.includes('3 tháng') || Number(plan.duration_days) === 90;
+                      const durationLabel = isYear ? '365 Ngày' : isQuarter ? '90 Ngày (3 Tháng)' : `${plan.duration_days || 30} Ngày`;
+                      const unitLabel = isYear ? 'VNĐ / năm' : isQuarter ? 'VNĐ / quý' : 'VNĐ / tháng';
 
-                    return (
-                      <div
-                        key={plan.id}
-                        className={`activation-plan-card ${isSelected ? 'selected' : ''}`}
-                        onClick={() => setSelectedPlan(plan)}
-                        role="button"
-                        tabIndex={0}
-                      >
-                        <div className="plan-card-header">
-                          <div className="plan-icon">{isMoto ? '🛵' : '🚗'}</div>
-                          <div className="plan-meta">
-                            <h4 className="plan-name">{plan.plan_type}</h4>
-                            <span className="plan-period">Thời hạn sử dụng: 30 Ngày</span>
+                      return (
+                        <div
+                          key={plan.id}
+                          className={`activation-plan-card ${isSelected ? 'selected' : ''}`}
+                          onClick={() => setSelectedPlan(plan)}
+                          role="button"
+                          tabIndex={0}
+                        >
+                          <div className="plan-card-header">
+                            <div className="plan-icon">{isMoto ? '🛵' : '🚗'}</div>
+                            <div className="plan-meta">
+                              <h4 className="plan-name">{plan.plan_type}</h4>
+                              <span className="plan-period">Thời hạn sử dụng: {durationLabel}</span>
+                            </div>
+                            <div className="plan-radio">
+                              <div className={`radio-dot ${isSelected ? 'checked' : ''}`}></div>
+                            </div>
                           </div>
-                          <div className="plan-radio">
-                            <div className={`radio-dot ${isSelected ? 'checked' : ''}`}></div>
+
+                          <div className="plan-price-row">
+                            <span className="plan-price-num">{plan.price.toLocaleString()}</span>
+                            <span className="plan-price-unit">{unitLabel}</span>
                           </div>
-                        </div>
 
-                        <div className="plan-price-row">
-                          <span className="plan-price-num">{plan.price.toLocaleString()}</span>
-                          <span className="plan-price-unit">VNĐ / tháng</span>
+                          <ul className="plan-perks">
+                            <li>✓ Gắn cố định cho xe <strong>{selectedVehicle.plate}</strong> tại ô <strong>{selectedSlot.slot_name}</strong></li>
+                            <li>✓ Tự động nhận diện biển số AI qua cổng 24/7</li>
+                            <li>✓ Mở khóa toàn bộ Bảng điều khiển sau khi thanh toán</li>
+                          </ul>
                         </div>
-
-                        <ul className="plan-perks">
-                          <li>✓ Gắn cố định cho xe <strong>{selectedVehicle.plate}</strong> tại ô <strong>{selectedSlot.slot_name}</strong></li>
-                          <li>✓ Tự động nhận diện biển số AI qua cổng 24/7</li>
-                          <li>✓ Mở khóa toàn bộ Bảng điều khiển sau khi thanh toán</li>
-                        </ul>
-                      </div>
-                    );
-                  })}
+                      );
+                    });
+                  })()}
                 </div>
               </div>
 

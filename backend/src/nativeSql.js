@@ -361,7 +361,7 @@ export async function runSql(db, rawSql, options = {}) {
 
       if (offsetVal !== null && limitVal !== null && typeof q.range === 'function') {
         q = q.range(offsetVal, offsetVal + limitVal - 1);
-      } else if (limitVal !== null && !options.single && !options.maybeSingle && typeof q.limit === 'function') {
+      } else if (limitVal !== null && typeof q.limit === 'function') {
         q = q.limit(limitVal);
       }
 

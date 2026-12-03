@@ -156,8 +156,11 @@ router.get(['/', '/car-metrics'], async (req, res) => {
     .map((tx) => {
       const ts = tx.confirmed_at || tx.created_at;
       const iso = ts ? dateInTimeZone(ts, p_time_zone) : '';
+      const prof = Array.isArray(tx.profiles) ? tx.profiles[0] : tx.profiles;
       return {
         ...tx,
+        customer_name: tx.customer_name || prof?.name || '',
+        customer_email: tx.customer_email || prof?.email || '',
         amount: Number(tx.amount || 0),
         activityDate: iso,
         vehicle_category: classifyVehicleCategory(tx.plan_name)
