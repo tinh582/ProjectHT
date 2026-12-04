@@ -60,11 +60,13 @@ export default function AdminUsers({ session }) {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
-  // 5. STAFF EMAIL CONFIRMATION Modal
+  // 5. STAFF EMAIL CONFIRMATION Modal & One-Click Credentials Sender
   const [staffConfirmModalUser, setStaffConfirmModalUser] = useState(null);
   const [staffOtpInput, setStaffOtpInput] = useState('');
   const [staffConfirmLoading, setStaffConfirmLoading] = useState(false);
   const [staffConfirmError, setStaffConfirmError] = useState('');
+  const [sendingStaffEmailId, setSendingStaffEmailId] = useState(null);
+  const [lastSentStaffNotice, setLastSentStaffNotice] = useState(null);
 
   useEffect(() => {
     fetchUsers();
@@ -191,27 +193,38 @@ export default function AdminUsers({ session }) {
   };
 
   // ------------------------------------------------------------
-  // STAFF EMAIL CONFIRMATION HANDLERS
+  // STAFF EMAIL CONFIRMATION & ONE-CLICK CREDENTIALS HANDLERS
   // ------------------------------------------------------------
-  const handleResendStaffConfirm = async (u) => {
+  const handleSendStaffCredentials = async (u) => {
+    if (!u?.id || sendingStaffEmailId === u.id) return;
+    setSendingStaffEmailId(u.id);
+    setError('');
     try {
-      const res = await apiFetch(`/api/components/admin/AdminUsers/${u.id}/resend-staff-confirm`, {
+      const res = await apiFetch(`/api/components/admin/AdminUsers/${u.id}/send-staff-credentials`, {
         method: 'POST',
-        body: JSON.stringify({ email: u.email, name: u.name })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showToast(
-          `${data.message || 'Đã gửi lại mail xác nhận!'}${
-            data.devOtpPreview ? ` (Mã OTP mới: ${data.devOtpPreview})` : ''
-          }`
-        );
+        showToast(data.message || `📧 Đã gửi email tài khoản & mật khẩu tới ${u.email}!`);
+        setLastSentStaffNotice({
+          name: u.name || 'Nhân viên',
+          email: data.email || u.email,
+          sentViaSmtp: Boolean(data.sentViaSmtp),
+          devPasswordPreview: data.devPasswordPreview || '',
+          devOtpPreview: data.devOtpPreview || '',
+          confirmUrl: data.confirmUrl || '',
+          sentAt: data.sentAt || new Date().toISOString()
+        });
         fetchUsers();
       } else {
-        alert(data.error || 'Không thể gửi lại mail xác nhận.');
+        setError(data.error || 'Không thể gửi email xác thực & mật khẩu cho nhân viên.');
       }
     } catch (err) {
-      alert(err.message);
+      setError(err.message || 'Lỗi kết nối khi gửi email cho nhân viên.');
+    } finally {
+      setSendingStaffEmailId(null);
     }
   };
 
@@ -434,6 +447,46 @@ export default function AdminUsers({ session }) {
             ✓ {successMsg}
           </div>
         )}
+        {lastSentStaffNotice && (
+          <div className="users-staff-mail-banner" role="status">
+            <div className="users-staff-mail-banner-head">
+              <div>
+                <strong>
+                  📧 Đã gửi email riêng tài khoản &amp; xác thực cho Nhân viên {lastSentStaffNotice.name}
+                </strong>
+                <div className="users-staff-mail-banner-sub">
+                  Hộp thư nhận: <b>{lastSentStaffNotice.email}</b>{' '}
+                  {lastSentStaffNotice.sentViaSmtp
+                    ? '• Đã chuyển qua máy chủ Email SMTP (kèm Email đăng nhập, Mật khẩu & Link xác thực).'
+                    : '• Chế độ cục bộ (chưa cấu hình SMTP_USER/SMTP_PASS trong backend/.env).'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="slot-info-close"
+                onClick={() => setLastSentStaffNotice(null)}
+                aria-label="Đóng thông báo"
+              >
+                ✕
+              </button>
+            </div>
+            {lastSentStaffNotice.devPasswordPreview && (
+              <div className="users-staff-mail-banner-preview">
+                <span>
+                  Email đăng nhập: <code>{lastSentStaffNotice.email}</code>
+                </span>
+                <span>
+                  Mật khẩu cấp mới: <code>{lastSentStaffNotice.devPasswordPreview}</code>
+                </span>
+                {lastSentStaffNotice.devOtpPreview && (
+                  <span>
+                    Mã OTP: <code>{lastSentStaffNotice.devOtpPreview}</code>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Search & Filter Bar */}
         <div className="users-filter-bar">
@@ -520,10 +573,11 @@ export default function AdminUsers({ session }) {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleResendStaffConfirm(u)}
+                              onClick={() => handleSendStaffCredentials(u)}
+                              disabled={sendingStaffEmailId === u.id}
                               className="users-staff-btn-resend"
                             >
-                              📩 Gửi lại mail
+                              {sendingStaffEmailId === u.id ? '⏳ Đang gửi...' : '📩 Gửi lại mail & MK'}
                             </button>
                           </div>
                         </div>
@@ -567,6 +621,18 @@ export default function AdminUsers({ session }) {
                 </td>
                 <td>
                   <div className="users-actions-wrap">
+                    {u.role === 'staff' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendStaffCredentials(u)}
+                        disabled={sendingStaffEmailId === u.id}
+                        className="text-button users-action-button users-action-btn-mail"
+                        id={`send-staff-mail-${u.id}`}
+                        title="Gửi 1 email riêng tới hộp thư đăng ký của nhân viên kèm Email sử dụng, Mật khẩu đăng nhập và Link xác thực"
+                      >
+                        {sendingStaffEmailId === u.id ? '⏳ Đang gửi...' : '📧 Gửi mail TK & MK'}
+                      </button>
+                    )}
                     <button
                       onClick={() => openDetailModal(u)}
                       className="text-button users-action-button"
@@ -895,10 +961,10 @@ export default function AdminUsers({ session }) {
 
               {addForm.role === 'staff' && (
                 <div className="users-staff-notice-box">
-                  <strong>📧 Yêu cầu xác nhận Email thật đối với Nhân viên (STAFF):</strong>
+                  <strong>📧 Gửi Email xác thực &amp; thông tin đăng nhập cho Nhân viên (STAFF):</strong>
                   <div className="users-notice-body">
-                    Khi Admin thêm tài khoản Nhân viên, hệ thống sẽ kiểm tra tính hợp lệ của <b>Email thật</b> và gửi thư xác nhận kích hoạt (kèm đường dẫn xác nhận & mã OTP 6 chữ số) tới hộp thư của nhân viên.
-                    Tài khoản sẽ hiển thị trạng thái <b>“⏳ Nhân viên chờ xác nhận Email”</b> cho tới khi nhân viên xác nhận sử dụng tài khoản.
+                    Khi Admin thêm tài khoản Nhân viên, hệ thống sẽ kiểm tra tính hợp lệ của <b>Email thật</b> và gửi 1 thư riêng tới hộp thư nhân viên gồm <b>Email đăng nhập, Mật khẩu khởi tạo</b> cùng đường dẫn xác thực &amp; mã OTP 6 chữ số.
+                    Admin cũng có thể bấm nút <b>“📧 Gửi mail TK &amp; MK”</b> bất kỳ lúc nào để cấp lại mật khẩu và gửi email xác thực chỉ với 1 chạm.
                   </div>
                 </div>
               )}

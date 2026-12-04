@@ -5,6 +5,7 @@ import { runSql, sqlVal, sqlSet, sqlValues } from '../../nativeSql.js';
 import {
   validateRealEmailAddress,
   validatePhone10Digits,
+  generateSecureStaffPassword,
   issueAndSendStaffConfirmationEmail,
   confirmStaffAccountByTokenOrOtp,
   markStaffConfirmedByAdmin,
@@ -246,7 +247,9 @@ router.post('/', async (req, res) => {
     staffConfirmation = await issueAndSendStaffConfirmationEmail({
       userId,
       email,
-      name
+      name,
+      password,
+      passwordWasReset: false
     });
   }
 
@@ -258,7 +261,85 @@ router.post('/', async (req, res) => {
   });
 });
 
-// 3b. RESEND STAFF EMAIL CONFIRMATION (Admin action)
+// 3b. ONE-CLICK SEND DEDICATED STAFF VERIFICATION + CREDENTIALS EMAIL (Admin action)
+// Generates/updates a guaranteed-working password in Auth and sends a private email
+// to the staff member's registered email with their login email, password, and verification link/OTP.
+router.post('/:id/send-staff-credentials', async (req, res) => {
+  const id = requireId(req.params.id);
+  const { data: profile, error: profileErr } = await runSql(
+    req.db,
+    `SELECT id, name, email, role
+     FROM public.profiles
+     WHERE id = ${sqlVal(id)}
+     LIMIT 1;`,
+    { maybeSingle: true }
+  );
+  if (profileErr) throw profileErr;
+  if (!profile) throw new HttpError(404, 'Không tìm thấy tài khoản nhân viên.');
+  if (profile.role !== 'staff') {
+    throw new HttpError(400, 'Chỉ hỗ trợ gửi email xác thực & mật khẩu cho tài khoản Nhân viên (STAFF).');
+  }
+
+  const email = String(profile.email || '').trim();
+  const name = profile.name || 'Nhân viên';
+  if (!email) throw new HttpError(400, 'Tài khoản nhân viên chưa có địa chỉ email đăng ký.');
+
+  let issuedPassword;
+  if (req.body.password !== undefined && String(req.body.password).trim().length > 0) {
+    issuedPassword = String(req.body.password);
+    if (issuedPassword.length < 8) {
+      throw new HttpError(400, 'Mật khẩu phải có ít nhất 8 ký tự.');
+    }
+  } else {
+    issuedPassword = generateSecureStaffPassword(12);
+  }
+
+  if (req.db.auth?.admin?.updateUserById) {
+    const { error: pwErr } = await withSupabaseRetry(() =>
+      req.db.auth.admin.updateUserById(id, {
+        email,
+        password: issuedPassword,
+        email_confirm: true
+      })
+    );
+    if (pwErr) {
+      throw new HttpError(400, `Không thể cập nhật mật khẩu cho tài khoản nhân viên: ${pwErr.message}`);
+    }
+  }
+
+  try {
+    await runSql(
+      req.db,
+      `UPDATE public.profiles
+       SET email_verified = FALSE
+       WHERE id = ${sqlVal(id)};`
+    );
+  } catch {
+    // Ignore if optional column missing
+  }
+
+  const result = await issueAndSendStaffConfirmationEmail({
+    userId: id,
+    email,
+    name,
+    password: issuedPassword,
+    passwordWasReset: true
+  });
+
+  res.json({
+    success: true,
+    ...result,
+    passwordUpdated: true,
+    credentialsIncluded: true,
+    // Only expose password preview locally when SMTP is not configured
+    devPasswordPreview: result.sentViaSmtp ? undefined : issuedPassword,
+    message: result.sentViaSmtp
+      ? `📧 Đã gửi email riêng chứa tài khoản (${result.email}), mật khẩu đăng nhập và liên kết xác thực tới hộp thư của nhân viên ${name}!`
+      : `📧 Đã tạo email xác thực kèm tài khoản (${result.email}) và mật khẩu cho nhân viên ${name} (chế độ cục bộ vì chưa cấu hình SMTP).`
+  });
+});
+
+// 3c. RESEND STAFF EMAIL CONFIRMATION (Admin action)
 router.post('/:id/resend-staff-confirm', async (req, res) => {
   const id = requireId(req.params.id);
   const { data: profile } = await runSql(
