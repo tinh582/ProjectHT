@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, clearSession } from '../../lib/api';
 import NotificationMenu from '../user/NotificationMenu';
 import StaffCheckin from './StaffCheckin';
 import StaffCamera from './StaffCamera';
@@ -15,7 +15,23 @@ import {
 
 export default function StaffDashboard({ session, onBackToLanding }) {
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'staff'}`;
-  const [activeTab, setActiveTab] = useState('checkin');
+  const tabStorageKey = `ht_tab_staff_${session?.user?.id || 'staff'}`;
+  const allowedTabs = ['checkin', 'camera', 'map', 'exception', 'support'];
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(tabStorageKey);
+      return saved && allowedTabs.includes(saved) ? saved : 'checkin';
+    } catch {
+      return 'checkin';
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(tabStorageKey, activeTab);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeTab, tabStorageKey]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
@@ -206,9 +222,12 @@ export default function StaffDashboard({ session, onBackToLanding }) {
   };
 
   const handleLogout = async () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('refresh_token');
+    clearSession();
+    try {
+      sessionStorage.removeItem(tabStorageKey);
+    } catch {
+      // Ignore storage access errors
+    }
     window.location.reload();
   };
 

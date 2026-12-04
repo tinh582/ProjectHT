@@ -1,4 +1,4 @@
-import { apiFetch } from './lib/api';
+import { apiFetch, clearSession } from './lib/api';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import Landing from './components/Landing';
 import Login from './components/Login';
@@ -9,15 +9,41 @@ const Dashboard = lazy(() => import('./components/user/Dashboard'));
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
 const StaffDashboard = lazy(() => import('./components/staff/StaffDashboard'));
 
+const PERSISTED_VIEWS = new Set(['landing', 'dashboard', 'activation-pricing']);
+
+function getInitialView() {
+  try {
+    const token = localStorage.getItem('token');
+    const saved = localStorage.getItem('ht_current_view');
+    if (token && saved && PERSISTED_VIEWS.has(saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'landing';
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [currentView, setCurrentView] = useState('landing'); // Always start on 'landing'
+  const [currentView, setCurrentView] = useState(getInitialView);
   const [isCheckingAccess, setIsCheckingAccess] = useState(false);
 
   useEffect(() => {
+    try {
+      if (PERSISTED_VIEWS.has(currentView)) {
+        localStorage.setItem('ht_current_view', currentView);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [currentView]);
+
+  useEffect(() => {
     const onExpired = () => {
+      clearSession();
       setSession(null);
       setRole(null);
       // Never force redirect away from Landing page if user is browsing Landing
@@ -28,31 +54,75 @@ export default function App() {
     const verifySession = async () => {
       const token = localStorage.getItem('token');
       if (!token) {
+        setCurrentView('landing');
         setLoading(false);
         return;
       }
 
+      const savedView = getInitialView();
+
       try {
-        // Use plain fetch during silent startup check so an expired token never forces a redirect to Login
-        const response = await fetch('/api/components/AppAuth', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        // Use apiFetch so VITE_API_BASE_URL, retry, and automatic token refresh all work on Vercel
+        const response = await apiFetch('/api/components/AppAuth');
 
         if (response.ok) {
           const data = await response.json().catch(() => ({}));
           if (data?.user) {
+            const resolvedRole = data.role || localStorage.getItem('ht_role') || 'user';
             setSession({ user: data.user });
-            setRole(data.role);
+            setRole(resolvedRole);
+            localStorage.setItem('user', JSON.stringify(data.user));
+            localStorage.setItem('ht_role', resolvedRole);
+
+            if (savedView === 'dashboard' || savedView === 'activation-pricing') {
+              if (resolvedRole === 'admin' || resolvedRole === 'staff') {
+                setCurrentView('dashboard');
+              } else {
+                // Verify customer subscription so dashboard gate stays accurate after reload
+                try {
+                  const subRes = await apiFetch(`/api/components/user/UserPayment/subscription/${data.user.id}`);
+                  if (subRes.ok) {
+                    const subData = await subRes.json().catch(() => ({}));
+                    setCurrentView(subData.isActive ? 'dashboard' : 'activation-pricing');
+                  } else {
+                    setCurrentView(savedView);
+                  }
+                } catch {
+                  setCurrentView(savedView);
+                }
+              }
+            }
           }
         } else if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          localStorage.removeItem('refresh_token');
+          clearSession();
           setSession(null);
           setRole(null);
+          setCurrentView((prev) => (prev === 'landing' ? 'landing' : 'login'));
+        } else {
+          // Transient network/503 failure: keep cached session so F5 never logs user out
+          try {
+            const cachedUser = JSON.parse(localStorage.getItem('user') || 'null');
+            const cachedRole = localStorage.getItem('ht_role') || 'user';
+            if (cachedUser) {
+              setSession({ user: cachedUser });
+              setRole(cachedRole);
+            }
+          } catch {
+            // Ignore malformed cached user
+          }
         }
       } catch (error) {
         console.error('Session verification failed:', error);
+        try {
+          const cachedUser = JSON.parse(localStorage.getItem('user') || 'null');
+          const cachedRole = localStorage.getItem('ht_role') || 'user';
+          if (cachedUser) {
+            setSession({ user: cachedUser });
+            setRole(cachedRole);
+          }
+        } catch {
+          // Ignore malformed cached user
+        }
       } finally {
         setLoading(false);
       }
@@ -63,9 +133,12 @@ export default function App() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('refresh_token');
+    clearSession();
+    try {
+      sessionStorage.clear();
+    } catch {
+      // Ignore storage access errors
+    }
     setSession(null);
     setRole(null);
     setCurrentView('landing');
@@ -83,11 +156,14 @@ export default function App() {
         const authData = await authRes.json();
         resolvedRole = authData.role;
         setRole(authData.role);
+        localStorage.setItem('ht_role', authData.role);
       } else {
         setRole('user');
+        localStorage.setItem('ht_role', 'user');
       }
     } catch {
       setRole('user');
+      localStorage.setItem('ht_role', 'user');
     }
 
     // Staff and Admin access dashboard immediately after login

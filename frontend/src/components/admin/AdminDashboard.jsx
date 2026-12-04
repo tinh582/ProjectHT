@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, clearSession } from '../../lib/api';
 import NotificationMenu from '../user/NotificationMenu';
 import AdminPricing from './AdminPricing';
 import AdminZones from './AdminZones';
@@ -15,7 +15,23 @@ import {
 
 export default function AdminDashboard({ session, onBackToLanding }) {
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'admin'}`;
-  const [activeTab, setActiveTab] = useState('pricing');
+  const tabStorageKey = `ht_tab_admin_${session?.user?.id || 'admin'}`;
+  const allowedTabs = ['pricing', 'map', 'users', 'payments', 'reports'];
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(tabStorageKey);
+      return saved && allowedTabs.includes(saved) ? saved : 'pricing';
+    } catch {
+      return 'pricing';
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(tabStorageKey, activeTab);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeTab, tabStorageKey]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
@@ -107,9 +123,12 @@ export default function AdminDashboard({ session, onBackToLanding }) {
   };
 
   const handleLogout = async () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('refresh_token');
+    clearSession();
+    try {
+      sessionStorage.removeItem(tabStorageKey);
+    } catch {
+      // Ignore storage access errors
+    }
     window.location.reload();
   };
 

@@ -4,7 +4,9 @@ let refreshRequest;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 502, 503, 504, 520, 521, 522, 523, 524]);
 
 export function clearSession() {
-  for (const key of ['token', 'refresh_token', 'user']) localStorage.removeItem(key);
+  for (const key of ['token', 'refresh_token', 'user', 'ht_role', 'ht_current_view']) {
+    localStorage.removeItem(key);
+  }
 }
 
 /**

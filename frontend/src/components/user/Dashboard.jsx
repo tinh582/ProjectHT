@@ -1,6 +1,6 @@
 import VehicleCard from './VehicleCard';
 import NotificationMenu from './NotificationMenu';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, clearSession } from '../../lib/api';
 import React, { useState, useEffect, useMemo } from 'react';
 import VehicleDialog from './VehicleDialog';
 import UserPayment from './UserPayment';
@@ -35,11 +35,27 @@ export default function Dashboard({ session, onBackToLanding }) {
 
   const notifStorageKey = `ht_seen_notifs_${session?.user?.id || 'guest'}`;
   const replyStorageKey = `ht_seen_replies_${session?.user?.id || 'guest'}`;
+  const tabStorageKey = `ht_tab_user_${session?.user?.id || 'guest'}`;
+  const allowedTabs = ['vehicles', 'history', 'payment', 'support'];
   const [notifications, setNotifications] = useState([]);
   const [supportTickets, setSupportTickets] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
   const [seenTicketReplies, setSeenTicketReplies] = useState(() => loadSeenSet(replyStorageKey));
-  const [activeTab, setActiveTab] = useState('vehicles');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(tabStorageKey);
+      return saved && allowedTabs.includes(saved) ? saved : 'vehicles';
+    } catch {
+      return 'vehicles';
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(tabStorageKey, activeTab);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeTab, tabStorageKey]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [checkingSub, setCheckingSub] = useState(true);
@@ -197,9 +213,12 @@ export default function Dashboard({ session, onBackToLanding }) {
   };
 
   const handleLogout = async () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('refresh_token');
+    clearSession();
+    try {
+      sessionStorage.removeItem(tabStorageKey);
+    } catch {
+      // Ignore storage access errors
+    }
     window.location.reload();
   };
 
