@@ -331,14 +331,14 @@ router.post('/:id/send-staff-credentials', async (req, res) => {
     ...result,
     passwordUpdated: true,
     credentialsIncluded: true,
-    // Only expose password preview locally when SMTP/API delivery is not active
+    // Only expose password preview locally when SMTP is not configured
     devPasswordPreview: result.sentViaSmtp ? undefined : issuedPassword,
     message:
       result.deliveryStatus === 'queued'
-        ? `📧 Đã tạo mật khẩu mới và đưa email tài khoản (${result.email}) vào hàng đợi gửi nền siêu tốc tới nhân viên ${name}!`
+        ? `📧 Đã tạo mật khẩu mới và đang gửi email tài khoản (${result.email}) tới nhân viên ${name}!`
         : result.sentViaSmtp
           ? `📧 Đã gửi email riêng chứa tài khoản (${result.email}), mật khẩu đăng nhập và liên kết xác thực tới hộp thư của nhân viên ${name}!`
-          : `📧 Đã tạo email xác thực kèm tài khoản (${result.email}) và mật khẩu cho nhân viên ${name} (chế độ cục bộ vì chưa cấu hình SMTP/Email API).`
+          : `📧 Đã tạo email xác thực kèm tài khoản (${result.email}) và mật khẩu cho nhân viên ${name} (chế độ cục bộ vì chưa cấu hình SMTP).`
   });
 });
 

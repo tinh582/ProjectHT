@@ -459,14 +459,10 @@ export default function AdminUsers({ session }) {
                 <div className="users-staff-mail-banner-sub">
                   Hộp thư nhận: <b>{lastSentStaffNotice.email}</b>{' '}
                   {lastSentStaffNotice.deliveryStatus === 'queued'
-                    ? '• Đã phản hồi nhanh và đang hoàn tất gửi thư nền tới hộp thư nhân viên (vài giây).'
+                    ? '• Đã phản hồi nhanh và đang hoàn tất gửi thư nền qua SMTP Gmail tới hộp thư nhân viên.'
                     : lastSentStaffNotice.sentViaSmtp
-                      ? `• Đã gửi thành công qua ${
-                          lastSentStaffNotice.deliveryProvider
-                            ? lastSentStaffNotice.deliveryProvider.toUpperCase()
-                            : 'Email Server'
-                        } (kèm Email đăng nhập, Mật khẩu & Link xác thực).`
-                      : '• Chế độ cục bộ (chưa cấu hình RESEND_API_KEY / BREVO_API_KEY hoặc SMTP_USER/SMTP_PASS trong backend/.env).'}
+                      ? '• Đã chuyển qua máy chủ Email SMTP (kèm Email đăng nhập, Mật khẩu & Link xác thực).'
+                      : '• Chế độ cục bộ (chưa cấu hình SMTP_USER/SMTP_PASS trong backend/.env).'}
                 </div>
               </div>
               <button
