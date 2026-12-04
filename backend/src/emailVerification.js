@@ -578,19 +578,19 @@ export async function issueAndSendEmailOtp(rawEmail) {
   const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
   const senderEmail = smtpUser || 'support@htparking.vn';
 
+  const safeEmail = escapeHtml(email);
+  const safeOtp = escapeHtml(otp);
+
   const plainTextBody = [
-    'HT PARKING - Xac thuc tai khoan cua ban',
+    `Xin chào ${email},`,
     '',
-    `Xin chao ${email},`,
-    'Ban vua yeu cau ma xac thuc email tai he thong bai do xe thong minh HT Parking.',
+    'Cảm ơn bạn đã đăng ký tài khoản tại HT Parking.',
+    `Mã xác nhận 6 chữ số của bạn là: ${otp}`,
     '',
-    `Ma xac thuc (OTP 6 so) cua ban la: ${otp}`,
+    'Mã có hiệu lực trong 10 phút. Vui lòng không chia sẻ mã này cho người khác.',
     '',
-    'Ma nay co hieu luc trong vong 10 phut. Vui long khong chia se ma nay cho bat ky ai.',
-    'Neu thu nay nam trong muc Thu rac (Spam), vui long nhan "Khong phai thu rac" (Report Not Spam) de nhan thong bao vao Hop thu den.',
-    '',
-    'Tran trong,',
-    'Ban quan ly HT Parking System'
+    'Trân trọng,',
+    'HT Parking'
   ].join('\n');
 
   const htmlBody = `<!DOCTYPE html>
@@ -598,39 +598,24 @@ export async function issueAndSendEmailOtp(rawEmail) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mã xác thực tài khoản HT Parking</title>
+  <title>Mã xác nhận HT Parking</title>
 </head>
-<body style="margin: 0; padding: 16px; background-color: #f8fafc; font-family: Arial, Helvetica, sans-serif; color: #1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 520px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
-    <tr>
-      <td>
-        <h2 style="color: #059669; margin: 0 0 12px 0; font-size: 20px;">HT Parking - Mã xác thực Email</h2>
-        <p style="color: #334155; font-size: 14px; line-height: 1.6; margin: 0 0 12px 0;">
-          Xin chào <strong>${email}</strong>, cảm ơn bạn đã đăng ký sử dụng hệ thống bãi đỗ xe thông minh <strong>HT Parking</strong>.
-          Vui lòng nhập mã xác thực gồm 6 chữ số dưới đây để hoàn tất xác minh địa chỉ email của bạn:
-        </p>
-        <div style="background-color: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 10px; padding: 16px; text-align: center; margin: 20px 0;">
-          <div style="font-size: 12px; color: #047857; margin-bottom: 4px; font-weight: bold;">MÃ XÁC THỰC (6 CHỮ SỐ)</div>
-          <span style="font-size: 30px; font-weight: 700; letter-spacing: 6px; color: #065f46;">${otp}</span>
-        </div>
-        <p style="color: #475569; font-size: 12.5px; line-height: 1.5; margin: 0 0 12px 0;">
-          Mã xác thực này có hiệu lực trong vòng <strong>10 phút</strong>. Nếu thư vô tình rơi vào mục <em>Thư rác (Spam)</em> hoặc <em>Quảng cáo</em>, vui lòng nhấn <strong>"Không phải thư rác" (Not Spam)</strong> để luôn nhận thông báo tại Hộp thư đến.
-        </p>
-        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
-        <p style="color: #94a3b8; font-size: 11px; margin: 0;">
-          Email giao dịch bảo mật được gửi tự động theo yêu cầu của ${email} tại hệ thống HT Parking Tower.
-        </p>
-      </td>
-    </tr>
-  </table>
+<body style="margin: 0; padding: 20px; background-color: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.6;">
+  <div style="max-width: 520px; margin: 0 auto;">
+    <p style="margin: 0 0 12px 0;">Xin chào <strong>${safeEmail}</strong>,</p>
+    <p style="margin: 0 0 14px 0;">Cảm ơn bạn đã đăng ký tài khoản tại HT Parking. Mã xác nhận 6 chữ số của bạn là:</p>
+    <p style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; letter-spacing: 4px; color: #065f46;">${safeOtp}</p>
+    <p style="margin: 0 0 14px 0; color: #4b5563;">Mã có hiệu lực trong vòng 10 phút. Vui lòng không chia sẻ mã này cho người khác.</p>
+    <p style="margin: 16px 0 0 0; color: #4b5563;">Trân trọng,<br/>HT Parking</p>
+  </div>
 </body>
 </html>`;
 
   const mailOptions = buildAntiSpamMailOptions({
     smtpUser: senderEmail,
-    fromName: 'HT Parking System',
+    fromName: 'HT Parking',
     to: email,
-    subject: `Ma xac thuc tai khoan HT Parking: ${otp}`,
+    subject: 'HT Parking - Mã xác nhận đăng ký',
     text: plainTextBody,
     html: htmlBody,
     category: 'transactional-otp'
@@ -740,108 +725,74 @@ export function buildStaffConfirmationEmailContent({
   const hasPassword = Boolean(password && String(password).trim());
 
   const subject = hasPassword
-    ? `Thong tin dang nhap & Xac thuc tai khoan Nhan vien HT Parking - OTP: ${otp}`
-    : `Xac nhan tai khoan Nhan vien HT Parking - Ma OTP: ${otp}`;
+    ?`HT Parking - Thông tin tài khoản nhân viên (${name})`
+    : `HT Parking - Xác nhận tài khoản nhân viên (${name})`;
 
   const plainTextLines = [
-    `Xin chao ${name},`,
+    `Xin chào ${name},`,
     '',
     passwordWasReset
-      ? `Quan tri vien (Admin) HT Parking vua gui cho ban email rieng chua thong tin dang nhap va xac thuc tai khoan Nhan vien van hanh (STAFF).`
-      : `Quan tri vien HT Parking vua khoi tao tai khoan Nhan vien van hanh (STAFF) cho ban voi email: ${email}.`
+        ? 'Ban quản lý HT Parking gửi bạn thông tin đăng nhập và mã xác nhận cho tài khoản nhân viên của bạn.'
+        : `Ban quản lý HT Parking đã tạo tài khoản nhân viên cho bạn với email ${email}.`
   ];
 
   if (hasPassword) {
     plainTextLines.push(
       '',
-      '=== THONG TIN DANG NHAP RIENG CUA BAN ===',
-      `Email su dung (tai khoan dang nhap): ${email}`,
-      `Mat khau dang nhap: ${password}`,
-      `Cong dang nhap HT Parking: ${frontendUrl}`,
-      'Luu y bao mat: Khong chia se mat khau nay cho bat ky ai.'
+      'Thông tin đăng nhập:',
+      `- Email: ${email}`,
+      `- Mật khẩu: ${password}`,
+      `- Trang đăng nhập: ${frontendUrl}`
     );
   }
 
   plainTextLines.push(
     '',
-    `Ma xac nhan kich hoat (OTP 6 so): ${otp}`,
-    `Duong dan xac nhan truc tiep: ${confirmUrl}`,
+    'Xác nhận kích hoạt tài khoản:',
+    `- Mã xác nhận 6 số: ${otp}`,
+    `- Liên kết xác nhận: ${confirmUrl}`,
     '',
-    'Neu thu nay nam trong muc Thu rac (Spam), vui long chon "Khong phai thu rac" (Report Not Spam) de dam bao nhan day du thong bao van hanh.',
+    'Vui lòng giữ bảo mật thông tin đăng nhập của bạn.',
     '',
-    'Tran trong,',
-    'Ban quan tri HT Parking System'
+    'Trân trọng,',
+    'HT Parking'
   );
 
   const credentialsHtmlBlock = hasPassword
     ? `
-        <div style="background-color: #eff6ff; border: 1px solid #93c5fd; border-radius: 10px; padding: 16px; margin: 18px 0;">
-          <div style="font-size: 12px; color: #1d4ed8; margin-bottom: 10px; font-weight: bold; text-transform: uppercase;">
-            Thông tin đăng nhập tài khoản Nhân viên (Gửi riêng)
-          </div>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="6" border="0" style="font-size: 14px; color: #1e293b;">
-            <tr>
-              <td style="width: 150px; color: #475569; font-weight: bold;">Email đăng nhập:</td>
-              <td style="font-family: Consolas, Monaco, monospace; font-weight: 700; color: #0f172a;">${safeEmail}</td>
-            </tr>
-            <tr>
-              <td style="width: 150px; color: #475569; font-weight: bold;">Mật khẩu:</td>
-              <td>
-                <span style="display: inline-block; background-color: #ffffff; border: 1px dashed #3b82f6; border-radius: 6px; padding: 4px 10px; font-family: Consolas, Monaco, monospace; font-size: 16px; font-weight: 700; color: #1e3a8a; letter-spacing: 1px;">${safePassword}</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="width: 150px; color: #475569; font-weight: bold;">Cổng đăng nhập:</td>
-              <td><a href="${safeFrontendUrl}" style="color: #2563eb; font-weight: 600; text-decoration: underline;">${safeFrontendUrl}</a></td>
-            </tr>
-          </table>
-          <p style="color: #1e40af; font-size: 12px; line-height: 1.5; margin: 10px 0 0 0;">
-            🔒 Email này được gửi riêng cho tài khoản của bạn. Vui lòng bảo mật mật khẩu và không chia sẻ cho người khác.
-          </p>
-        </div>`
+    < div style = "margin: 16px 0; padding: 14px 16px; border: 1px solid #e5e7eb; border-radius: 8px; background-color: #f9fafb;" >
+      <p style="margin: 0 0 8px 0; font-weight: 700; color: #111827;">Thông tin đăng nhập</p>
+      <p style="margin: 0 0 6px 0;">Email: <strong>${safeEmail}</strong></p>
+      <p style="margin: 0 0 6px 0;">Mật khẩu: <strong style="font-family: Consolas, Monaco, monospace;">${safePassword}</strong></p>
+      <p style="margin: 0;">Trang đăng nhập: <a href="${safeFrontendUrl}" style="color: #059669;">${safeFrontendUrl}</a></p>
+    </div > `
     : '';
 
-  const htmlBody = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xác nhận tài khoản Nhân viên HT Parking</title>
-</head>
-<body style="margin: 0; padding: 16px; background-color: #f8fafc; font-family: Arial, Helvetica, sans-serif; color: #1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;">
-    <tr>
-      <td>
-        <h2 style="color: #059669; margin: 0 0 12px 0; font-size: 20px;">HT Parking - Xác thực Tài khoản Nhân viên</h2>
-        <p style="color: #334155; font-size: 14px; line-height: 1.6; margin: 0 0 12px 0;">
-          Xin chào <strong>${safeName}</strong>,<br/>
-          ${
-            passwordWasReset
-              ? `Quản trị viên (Admin) vừa gửi thư riêng chứa <strong>thông tin đăng nhập (Email &amp; Mật khẩu)</strong> và liên kết xác thực cho tài khoản <strong>Nhân viên vận hành (STAFF)</strong> sử dụng email <strong>${safeEmail}</strong>.`
-              : `Quản trị viên (Admin) vừa khởi tạo tài khoản <strong>Nhân viên vận hành (STAFF)</strong> cho bạn bằng địa chỉ email <strong>${safeEmail}</strong>.`
-          }
-        </p>
-        ${credentialsHtmlBlock}
-        <p style="color: #334155; font-size: 14px; line-height: 1.6; margin: 0 0 16px 0;">
-          Để xác nhận email này đang hoạt động và kích hoạt tài khoản đưa vào sử dụng, vui lòng nhấn vào nút xác nhận dưới đây hoặc nhập mã OTP 6 chữ số:
-        </p>
-        <div style="text-align: center; margin: 20px 0;">
-          <a href="${safeConfirmUrl}" style="display: inline-block; background-color: #059669; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 24px; border-radius: 8px; font-size: 14px;">
-            Xác nhận kích hoạt tài khoản Nhân viên
-          </a>
-        </div>
-        <div style="background-color: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 10px; padding: 14px; text-align: center; margin: 18px 0;">
-          <div style="font-size: 12px; color: #047857; margin-bottom: 4px; font-weight: bold;">MÃ XÁC NHẬN EMAIL NHÂN VIÊN (6 CHỮ SỐ)</div>
-          <span style="font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #065f46;">${safeOtp}</span>
-        </div>
-        <p style="color: #475569; font-size: 12px; line-height: 1.5; margin: 0;">
-          Lưu ý: Nếu thư nằm trong mục <em>Thư rác (Spam)</em>, vui lòng chọn <strong>"Không phải thư rác" (Not Spam)</strong>. Sau khi xác nhận, trạng thái tài khoản sẽ chuyển sang <strong>"Đã xác nhận Email &amp; Đang sử dụng"</strong>.
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  const htmlBody = `< !DOCTYPE html >
+    <html lang="vi">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>HT Parking - Tài khoản nhân viên</title>
+      </head>
+        <body style="margin: 0; padding: 20px; background-color: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.6;">
+          <div style="max-width: 540px; margin: 0 auto;">
+            <p style="margin: 0 0 12px 0;">Xin chào <strong>${safeName}</strong>,</p>
+            <p style="margin: 0 0 12px 0;">
+              ${
+                passwordWasReset
+                  ? `Ban quản lý HT Parking gửi bạn thông tin đăng nhập và xác nhận kích hoạt cho tài khoản nhân viên sử dụng email <strong>${safeEmail}</strong>.`
+                  : `Ban quản lý HT Parking đã tạo tài khoản nhân viên cho bạn với email <strong>${safeEmail}</strong>.`
+              }
+            </p>
+            ${credentialsHtmlBlock}
+            <p style="margin: 14px 0 6px 0;">Để kích hoạt tài khoản, bạn có thể nhập mã xác nhận 6 chữ số dưới đây:</p>
+            <p style="margin: 0 0 14px 0; font-size: 22px; font-weight: 700; letter-spacing: 4px; color: #065f46;">${safeOtp}</p>
+            <p style="margin: 0 0 16px 0;">Hoặc mở liên kết xác nhận trực tiếp: <a href="${safeConfirmUrl}" style="color: #059669;">Xác nhận kích hoạt tài khoản</a></p>
+            <p style="margin: 16px 0 0 0; color: #4b5563;">Vui lòng giữ bảo mật mật khẩu của bạn.<br /><br />Trân trọng,<br />HT Parking</p>
+          </div>
+        </body>
+    </html>`;
 
   return {
     subject,
@@ -859,7 +810,7 @@ export async function issueAndSendStaffConfirmationEmail({
 }) {
   const email = await validateRealEmailAddress(rawEmail);
   const otp = String(crypto.randomInt(100000, 1000000));
-  const token = `stf_${Date.now()}_${crypto.randomBytes(12).toString('hex')}`;
+  const token = `stf_${ Date.now() }_${ crypto.randomBytes(12).toString('hex') } `;
   const sentAt = new Date().toISOString();
   const credentialsIncluded = Boolean(password && String(password).trim());
 
@@ -890,7 +841,7 @@ export async function issueAndSendStaffConfirmationEmail({
 
   const backendBase = getBackendOrigin();
   const frontendBase = getFrontendOrigin();
-  const confirmUrl = `${backendBase}/api/components/Register/confirm-staff?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+  const confirmUrl = `${ backendBase } /api/components / Register / confirm - staff ? email = ${ encodeURIComponent(email) }& token=${ encodeURIComponent(token) } `;
 
   const isTest = isAutomatedTestRuntime();
   const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
@@ -908,7 +859,7 @@ export async function issueAndSendStaffConfirmationEmail({
 
   const mailOptions = buildAntiSpamMailOptions({
     smtpUser: senderEmail,
-    fromName: 'HT Parking Admin',
+    fromName: 'HT Parking',
     to: email,
     subject: emailContent.subject,
     text: emailContent.text,
@@ -919,9 +870,9 @@ export async function issueAndSendStaffConfirmationEmail({
   const delivery = await dispatchEmailWithFastAck({
     mailOptions,
     logTag: 'STAFF-CONFIRM',
-    localLogMessage: `[STAFF-CONFIRM-LOCAL] Nhân viên ${name} (${email}) - Mã xác nhận: ${otp}${
-      credentialsIncluded ? ' | Đã đính kèm thông tin đăng nhập (Email & Mật khẩu)' : ''
-    } | Link: ${confirmUrl}`
+    localLogMessage: `[STAFF - CONFIRM - LOCAL] Nhân viên ${ name } (${ email }) - Mã xác nhận: ${ otp }${
+    credentialsIncluded ? ' | Đã đính kèm thông tin đăng nhập (Email & Mật khẩu)' : ''
+  } | Link: ${ confirmUrl } `
   });
 
   return {
@@ -1011,7 +962,7 @@ export function markStaffConfirmedByAdmin({ userId, email: rawEmail, confirmed =
     confirmedAt: confirmed ? (existing?.confirmedAt || now) : null,
     sentAt: existing?.sentAt || now,
     otp: existing?.otp || String(Math.floor(100000 + Math.random() * 900000)),
-    token: existing?.token || `stf_${Date.now()}`
+    token: existing?.token || `stf_${ Date.now() } `
   };
 
   if (updated.email) staffConfirmationStore.set(updated.email, updated);
@@ -1035,7 +986,7 @@ export function getStaffConfirmationStatus(profile) {
       staff_sent_at: record.sentAt || null,
       dev_otp_preview: !isConfirmed ? record.otp : undefined,
       confirm_url: !isConfirmed
-        ? `${getBackendOrigin()}/api/components/Register/confirm-staff?email=${encodeURIComponent(record.email)}&token=${encodeURIComponent(record.token)}`
+        ? `${ getBackendOrigin() } /api/components / Register / confirm - staff ? email = ${ encodeURIComponent(record.email) }& token=${ encodeURIComponent(record.token) } `
         : undefined
     };
   }
