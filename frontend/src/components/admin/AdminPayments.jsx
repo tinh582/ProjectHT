@@ -232,7 +232,7 @@ export default function AdminPayments() {
             <select value={verifyFilter} onChange={(e) => setVerifyFilter(e.target.value)}>
               <option value="all">Tất cả hình thức duyệt</option>
               <option value="manual">👤 Kiểm tra thủ công</option>
-              <option value="ai">🤖 Duyệt tự động</option>
+              <option value="ai">✓ Đối soát nhanh theo quy tắc</option>
             </select>
           </div>
         </div>

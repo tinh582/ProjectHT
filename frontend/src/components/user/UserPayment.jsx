@@ -634,7 +634,7 @@ export default function UserPayment({ session, fetchNotifications, onSubscriptio
                   }}
                 >
                   <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#166534', marginBottom: '4px' }}>
-                    🤖 Tải ảnh chuyển khoản (AI Tự động duyệt):
+                    📎 Tải ảnh biên lai chuyển khoản (Gửi Nhân viên / Quản trị viên đối soát & duyệt):
                   </div>
                   {proofImage ? (
                     <div style={{ margin: '6px 0', fontSize: '12px', color: '#15803d' }}>
@@ -650,7 +650,7 @@ export default function UserPayment({ session, fetchNotifications, onSubscriptio
                   disabled={isProcessing || !canPay}
                 >
                   {isProcessing
-                    ? 'Đang kiểm tra AI & gửi...'
+                    ? 'Đang gửi yêu cầu thanh toán...'
                     : `✓ Xác nhận gia hạn (${finalDiscountedPrice.toLocaleString('vi-VN')} đ - Ô cố định ${chosenSlot.slot_name})`}
                 </button>
               </div>

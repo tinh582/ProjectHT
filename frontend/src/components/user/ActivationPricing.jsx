@@ -248,7 +248,7 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
         if (resData.autoVerified) {
           setNotice({
             type: 'success',
-            text: '🎉 Hệ thống AI đã xác thực biên lai thành công và kích hoạt gói cước! Đang mở khóa Bảng điều khiển...',
+            text: '🎉 Thanh toán đã được xác nhận và kích hoạt gói cước! Đang mở khóa Bảng điều khiển...',
           });
           await fetchSubscription();
           onUnlocked?.();
@@ -402,7 +402,7 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
             <div className="pending-badge">⏳ ĐANG CHỜ NHÂN VIÊN ĐỐI SOÁT</div>
             <h3>Yêu cầu kích hoạt của bạn đã được tiếp nhận</h3>
             <p>
-              Hệ thống đã ghi nhận yêu cầu đăng ký gói cước và giữ vị trí đỗ của bạn. Sau khi xác nhận thanh toán (hoặc tải lên ảnh biên lai để AI duyệt tự động), Bảng điều khiển sẽ mở khóa ngay lập tức!
+              Hệ thống đã ghi nhận yêu cầu đăng ký gói cước và giữ vị trí đỗ của bạn. Sau khi Nhân viên hoặc Quản trị viên đối soát ảnh biên lai chuyển khoản và xác nhận, Bảng điều khiển sẽ được mở khóa!
             </p>
             <button className="activation-btn-refresh" onClick={fetchSubscription} disabled={loading}>
               {loading ? 'Đang kiểm tra...' : '🔄 Kiểm tra lại trạng thái mở khóa'}
@@ -736,8 +736,8 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
               {/* Column 2: VietQR Checkout & Proof Upload */}
               <div className="activation-payment-panel">
                 <div className="panel-title-row">
-                  <h3>Quét mã VietQR & Xác thực thanh toán</h3>
-                  <span className="panel-hint">Duyệt tự động bằng AI OCR</span>
+                  <h3>Quét mã VietQR & Gửi biên lai chuyển khoản</h3>
+                  <span className="panel-hint">Đối soát & duyệt thủ công</span>
                 </div>
 
                 {selectedPlan ? (
@@ -789,7 +789,7 @@ export default function ActivationPricing({ session, onBackToLanding, onUnlocked
                       border: '1px dashed #94a3b8', textAlign: 'left'
                     }}>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>
-                        🤖 Tải ảnh chụp biên lai chuyển khoản (AI OCR tự động duyệt):
+                        📎 Tải ảnh chụp biên lai chuyển khoản (Gửi Nhân viên / Quản trị viên đối soát & duyệt):
                       </div>
                       {proofImage && (
                         <div style={{ margin: '6px 0', fontSize: '12px', color: '#15803d', fontWeight: 600 }}>

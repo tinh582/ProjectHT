@@ -60,11 +60,11 @@ export default function Landing({
       badge: 'Giải pháp Bãi đỗ xe Thông minh & An toàn #1 cho Ô tô - Xe máy',
       headline: 'Chỗ đỗ cố định riêng cho từng xe, hầm khô ráo 100% & ra vào tự động 1.2 giây',
       description:
-        'HT Parking mang đến sự an tâm tuyệt đối cho chủ phương tiện: Mỗi gói thuê được khóa độc quyền 1 Ô Đỗ = 1 Biển Số Xe (không bao giờ hết chỗ), hạ tầng thoát nước chống ngập 3 cấp hiện đại, xem trước vị trí trống trước khi thanh toán và duyệt biên lai tự động bằng AI.',
+        'HT Parking mang đến sự an tâm tuyệt đối cho chủ phương tiện: Mỗi gói thuê được khóa độc quyền 1 Ô Đỗ = 1 Biển Số Xe (không bao giờ hết chỗ), hạ tầng thoát nước chống ngập 3 cấp hiện đại, xem trước vị trí trống trước khi thanh toán VietQR và đối soát biên lai minh bạch.',
       highlights: [
         { label: 'Cam kết vị trí đỗ', value: '1 Slot = 1 Xe' },
         { label: 'Hệ thống thoát nước', value: 'Khô ráo 100%' },
-        { label: 'Xác thực biên lai AI', value: 'Tự động 3s' },
+        { label: 'Thanh toán chuyển khoản', value: 'VietQR minh bạch' },
         { label: 'Mở barie nhận diện AI', value: '1.2 giây' }
       ]
     },
@@ -112,15 +112,15 @@ export default function Landing({
     },
     {
       id: 'pricing',
-      menuTitle: 'Bảng giá & Thanh toán AI',
-      badge: 'Thanh toán VietQR & Duyệt tự động bằng AI OCR',
-      headline: 'Đăng ký trực tuyến minh bạch — Tải ảnh biên lai, AI duyệt và kích hoạt ngay lập tức',
+      menuTitle: 'Bảng giá & Thanh toán VietQR',
+      badge: 'Thanh toán VietQR & Đối soát biên lai minh bạch',
+      headline: 'Đăng ký trực tuyến minh bạch — Quét VietQR, tải ảnh biên lai và xác nhận chu kỳ rõ ràng',
       description:
-        'Quy trình đăng ký chuẩn hóa 4 bước rõ ràng: Chọn xe → Chọn ô đỗ cố định → Quét VietQR & tải ảnh biên lai → AI OCR tự động kiểm tra số tiền, nội dung chuyển khoản và mở khóa Bảng điều khiển tức thì kèm thời hạn bắt đầu & kết thúc minh bạch.',
+        'Quy trình đăng ký chuẩn hóa 4 bước rõ ràng: Chọn xe → Chọn ô đỗ cố định → Quét VietQR & tải ảnh biên lai chuyển khoản → Nhân viên / Quản trị viên đối soát chứng từ và kích hoạt Bảng điều khiển kèm thời hạn bắt đầu & kết thúc minh bạch.',
       highlights: [
         { label: 'Vé tháng Xe máy', value: '400.000đ' },
         { label: 'Vé tháng Ô tô (Cố định ô)', value: '900.000đ' },
-        { label: 'Công nghệ duyệt thanh toán', value: 'AI OCR Tự động' },
+        { label: 'Hình thức thanh toán', value: 'VietQR & Đối soát' },
         { label: 'Tiết kiệm so với gửi lượt', value: 'Đến 35%' }
       ]
     },
@@ -398,8 +398,8 @@ export default function Landing({
             <span><b>Cam kết vị trí cố định:</b> 1 Ô đỗ = 1 Biển số xe duy nhất (Xem trước chỗ trống trước thanh toán)</span>
           </div>
           <div className="trust-item">
-            <span className="trust-icon">🤖</span>
-            <span><b>Duyệt thanh toán AI OCR:</b> Kích hoạt tự động sau 3 giây • Bảo mật Zero-Data Retention</span>
+            <span className="trust-icon">💳</span>
+            <span><b>Thanh toán VietQR minh bạch:</b> Đối soát biên lai rõ ràng • Bảo mật Zero-Data Retention</span>
           </div>
         </div>
 
@@ -469,8 +469,8 @@ export default function Landing({
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                       </div>
                       <div className="benefit-content">
-                        <h4>Xử lý thanh toán tự động bằng AI OCR & Bảo mật Zero-Data</h4>
-                        <p>Tải ảnh biên lai chuyển khoản lên hệ thống, AI OCR tự động đọc và kích hoạt gói thuê trong 3 giây. Cam kết bảo mật thông tin và xóa sạch dữ liệu (Zero-Data) khi ngưng hợp đồng.</p>
+                        <h4>Thanh toán VietQR minh bạch & Bảo mật Zero-Data</h4>
+                        <p>Quét mã VietQR động kèm nội dung định danh và tải ảnh biên lai chuyển khoản để ban quản lý đối soát, kích hoạt gói thuê minh bạch. Cam kết bảo mật thông tin và xóa sạch dữ liệu (Zero-Data) khi ngưng hợp đồng.</p>
                       </div>
                     </div>
                   </div>
@@ -566,8 +566,8 @@ export default function Landing({
                       </div>
                       <div className="mini-step">
                         <span className="mini-badge">Bước 3</span>
-                        <b>Thanh Toán AI</b>
-                        <small>OCR duyệt biên lai</small>
+                        <b>Thanh toán VietQR</b>
+                        <small>Gửi biên lai đối soát</small>
                       </div>
                       <div className="mini-step">
                         <span className="mini-badge">Bước 4</span>
@@ -605,7 +605,7 @@ export default function Landing({
                     </div>
                     <div className="testimonial-card">
                       <div className="testi-quote">
-                        “Thanh toán xong chỉ cần tải ảnh chụp màn hình chuyển khoản lên là AI tự động kiểm tra và kích hoạt gói thuê ngay lập tức, hiện rõ ngày bắt đầu, ngày kết thúc và thời gian duyệt. Không phải chờ đợi thủ công.”
+                        “Thanh toán xong chỉ cần tải ảnh chụp màn hình chuyển khoản lên để nhân viên đối soát là gói thuê được kích hoạt rõ ràng, hiện đầy đủ ngày bắt đầu, ngày kết thúc và lịch sử giao dịch rất minh bạch.”
                       </div>
                       <div className="testi-author">
                         <b>Anh Lê Hoàng Nam</b> • Chủ xe VinFast VF8 (Ô đỗ cố định A-11)
@@ -946,7 +946,7 @@ export default function Landing({
                       <ul className="plan-features">
                         <li>✓ <b>Đặc quyền 1 Ô đỗ = 1 Biển số xe cố định</b></li>
                         <li>✓ <b>Bảo vệ chống ngập 100%</b> với trạm bơm 3 cấp</li>
-                        <li>✓ Duyệt biên lai tự động bằng AI OCR trong 3 giây</li>
+                        <li>✓ Thanh toán VietQR & đối soát biên lai minh bạch</li>
                         <li>✓ Ghi nhận rõ ngày bắt đầu, kết thúc & giờ duyệt</li>
                       </ul>
                       <button className="ht-btn-solid full-w" onClick={session ? onGoToDashboard : onSwitchToRegister}>
@@ -957,7 +957,7 @@ export default function Landing({
                 </div>
 
                 <div className="panel-card">
-                  <h3 className="panel-title">Xác thực Thanh toán Tự động bằng AI OCR & VietQR</h3>
+                  <h3 className="panel-title">Thanh toán VietQR & Đối soát biên lai chuyển khoản</h3>
                   <div className="vietqr-preview-box">
                     <div className="qr-card">
                       <div className="qr-header">
@@ -988,12 +988,12 @@ export default function Landing({
                     </div>
 
                     <div className="qr-instructions">
-                      <h4>Quy trình 4 bước: Chọn chỗ trước — AI kích hoạt tức thì</h4>
+                      <h4>Quy trình 4 bước: Chọn chỗ trước — Đối soát biên lai minh bạch</h4>
                       <ol>
                         <li><b>Bước 1 (Chọn xe):</b> Đăng ký biển số xe của bạn bằng AI nhận diện tự động.</li>
                         <li><b>Bước 2 (Chọn ô đỗ):</b> Xem sơ đồ chỗ trống và khóa cố định 1 vị trí đỗ cho xe.</li>
-                        <li><b>Bước 3 (Thanh toán & AI OCR):</b> Quét mã VietQR và tải ảnh chụp màn hình biên lai chuyển khoản lên hệ thống.</li>
-                        <li><b>Bước 4 (Duyệt tự động):</b> Mô hình AI OCR tự động đối chiếu số tiền, nội dung giao dịch và mở khóa Bảng điều khiển ngay lập tức kèm đầy đủ lịch sử (STT, Mã GD, Giờ đặt gói, Ảnh xác thực, Chu kỳ thuê & Timestamp duyệt).</li>
+                        <li><b>Bước 3 (Thanh toán VietQR):</b> Quét mã VietQR động và tải ảnh chụp màn hình biên lai chuyển khoản lên hệ thống.</li>
+                        <li><b>Bước 4 (Đối soát & Kích hoạt):</b> Nhân viên hoặc Quản trị viên đối soát ảnh biên lai, xác nhận giao dịch và mở khóa Bảng điều khiển kèm đầy đủ lịch sử (STT, Mã GD, Giờ đặt gói, Ảnh chứng từ, Chu kỳ thuê & Timestamp duyệt).</li>
                       </ol>
                     </div>
                   </div>

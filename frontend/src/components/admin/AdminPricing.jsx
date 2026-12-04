@@ -48,7 +48,7 @@ export default function AdminPricing() {
   const [newVehicleType, setNewVehicleType] = useState('Ô tô');
   const [newDurationDays, setNewDurationDays] = useState(30);
   const [newDescription, setNewDescription] = useState(
-    'Giữ cố định 1 Slot = 1 Xe • Hầm chống ngập 3 cấp • Duyệt tự động AI OCR'
+    'Giữ cố định 1 Ô đỗ = 1 Xe • Hầm chống ngập 3 cấp • Thanh toán VietQR minh bạch'
   );
 
   // Edit Modal State
@@ -160,7 +160,7 @@ export default function AdminPricing() {
       vehicle_type: p.vehicle_type || 'Ô tô',
       duration_days: p.duration_days || 30,
       description:
-        p.description || 'Giữ cố định 1 Slot = 1 Xe • Hầm chống ngập 3 cấp • Duyệt tự động AI OCR'
+        p.description || 'Giữ cố định 1 Ô đỗ = 1 Xe • Hầm chống ngập 3 cấp • Thanh toán VietQR minh bạch'
     });
   };
 
@@ -252,7 +252,7 @@ export default function AdminPricing() {
       {/* Page Header */}
       <div className="page-heading">
         <div>
-          <p className="eyebrow">CONFIGURATION • SUBSCRIPTION PLANS & VIETQR / AI OCR PRICING</p>
+          <p className="eyebrow">CONFIGURATION • SUBSCRIPTION PLANS & VIETQR PRICING</p>
           <h1>Quản lý Bảng giá & Chu kỳ Gói thuê<span>.</span></h1>
         </div>
         <button className="secondary" onClick={fetchPricing} disabled={loading}>
@@ -274,7 +274,7 @@ export default function AdminPricing() {
           <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
             {stats.total}
           </div>
-          <div style={{ fontSize: '12px', color: '#059669' }}>Áp dụng cho VietQR & AI OCR</div>
+          <div style={{ fontSize: '12px', color: '#059669' }}>Áp dụng cho thanh toán VietQR</div>
         </div>
         <div className="panel" style={{ padding: '16px', marginBottom: 0 }}>
           <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>GÓI THUÊ Ô TÔ (CAR-CENTRIC)</div>

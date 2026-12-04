@@ -465,18 +465,18 @@ export default function StaffSupport() {
           <div className="users-kpi-desc is-success">Có đầy đủ STT, giờ đặt, chu kỳ & ảnh</div>
         </div>
         <div className="panel users-kpi-card">
-          <div className="users-kpi-label">ĐÃ DUYỆT TỰ ĐỘNG BẰNG AI OCR</div>
+          <div className="users-kpi-label">ĐÃ ĐỐI SOÁT HỖ TRỢ QUY TẮC</div>
           <div className="users-kpi-val is-success">
             {summary.aiVerified}
           </div>
-          <div className="users-kpi-desc">Tự động khớp số tiền & nội dung</div>
+          <div className="users-kpi-desc">Khớp chuỗi số tiền & mã khách hàng</div>
         </div>
         <div className="panel users-kpi-card">
           <div className="users-kpi-label">GIAO DỊCH CHỜ NHÂN VIÊN DUYỆT</div>
           <div className="users-kpi-val is-warning">
             {summary.pending}
           </div>
-          <div className="users-kpi-desc">Hỗ trợ duyệt bằng AI hoặc thủ công</div>
+          <div className="users-kpi-desc">Kiểm tra biên lai & duyệt thủ công</div>
         </div>
         <div className="panel users-kpi-card">
           <div className="users-kpi-label">Ý KIẾN PHẢN HỒI KHÁCH HÀNG</div>
@@ -524,8 +524,8 @@ export default function StaffSupport() {
               onChange={(e) => setVerifyFilter(e.target.value)}
             >
               <option value="all">Tất cả hình thức duyệt</option>
-              <option value="ai">🤖 Duyệt tự động AI OCR</option>
-              <option value="manual">👤 Nhân viên duyệt</option>
+              <option value="ai">✓ Đối soát nhanh theo quy tắc</option>
+              <option value="manual">👤 Nhân viên duyệt thủ công</option>
             </select>
           </div>
         </div>
@@ -542,7 +542,7 @@ export default function StaffSupport() {
                 <th className="records-cell">Thời gian đặt gói</th>
                 <th className="records-cell">Chu kỳ thuê (Bắt đầu - Kết thúc) & Ngày duyệt</th>
                 <th className="records-cell">Ảnh xác thực</th>
-                <th className="records-cell">Duyệt tự động (AI)</th>
+                <th className="records-cell">Hình thức đối soát</th>
                 <th className="records-cell">Trạng thái</th>
                 <th className="support-actions-heading">Thao tác Hỗ trợ</th>
               </tr>
@@ -666,9 +666,9 @@ export default function StaffSupport() {
                             <button
                               className="secondary support-btn-ai"
                               onClick={() => handleRunAiOcr(t)}
-                              title="Chạy AI OCR tự động kiểm tra biên lai và kích hoạt"
+                              title="Kiểm tra nhanh nội dung chứng từ theo quy tắc trước khi duyệt"
                             >
-                              🤖 AI Duyệt
+                              🔍 Đối soát nhanh
                             </button>
                             <button
                               className="secondary support-btn-reject"
