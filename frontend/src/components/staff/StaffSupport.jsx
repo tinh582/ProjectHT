@@ -149,8 +149,30 @@ export default function StaffSupport() {
   // ------------------------------------------------------------
   // TRANSACTION ACTIONS
   // ------------------------------------------------------------
+  const handleStaffPreApprove = async (tx) => {
+    if (
+      !window.confirm(
+        `Xác nhận duyệt sơ bộ giao dịch #${String(tx.id).slice(0, 8)} và chuyển tới Quản trị viên (Admin) đối soát đúng số tiền (${Number(tx.amount || 0).toLocaleString('vi-VN')} đ)?`
+      )
+    ) {
+      return;
+    }
+    const response = await apiFetch(`/api/components/staff/StaffSupport/${tx.id}/staff-review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) {
+      showToast(data.message || '✓ Đã duyệt sơ bộ và chuyển Admin đối soát số tiền!');
+      fetchTransactions();
+    } else {
+      setError(data.error || 'Không thể duyệt sơ bộ giao dịch.');
+    }
+  };
+
   const handleUpdateStatus = async (id, status) => {
-        let reason = '';
+    let reason = '';
     if (status === 'rejected') {
       const input = window.prompt(
         'Nhập lý do từ chối giao dịch thanh toán này (hoặc bấm OK để dùng lý do mặc định):',
@@ -158,13 +180,7 @@ export default function StaffSupport() {
       );
       if (input === null) return;
       reason = input.trim();
-    } else if (
-      !window.confirm(
-        status === 'completed'
-          ? 'Xác nhận duyệt gói cước này và kích hoạt chu kỳ thuê 30 ngày cho khách hàng?'
-          : 'Xác nhận hoàn tiền giao dịch này?'
-      )
-    ) {
+    } else {
       return;
     }
 
@@ -174,14 +190,11 @@ export default function StaffSupport() {
       body: JSON.stringify({ status, reason })
     });
     if (response.ok) {
-      showToast(
-        status === 'completed'
-          ? '✓ Đã duyệt gói thuê và ghi nhận ngày bắt đầu, kết thúc & thời điểm duyệt!'
-          : status === 'rejected'
-            ? '✕ Đã từ chối giao dịch và gửi thông báo lý do cho khách hàng.'
-            : 'Đã chuyển trạng thái giao dịch sang Hoàn tiền.'
-      );
+      showToast('✕ Đã từ chối giao dịch và gửi thông báo lý do cho khách hàng.');
       fetchTransactions();
+    } else {
+      const errData = await response.json().catch(() => ({}));
+      setError(errData.error || 'Không thể cập nhật trạng thái giao dịch.');
     }
   };
 
@@ -472,11 +485,11 @@ export default function StaffSupport() {
           <div className="users-kpi-desc">Khớp chuỗi số tiền & mã khách hàng</div>
         </div>
         <div className="panel users-kpi-card">
-          <div className="users-kpi-label">GIAO DỊCH CHỜ NHÂN VIÊN DUYỆT</div>
+          <div className="users-kpi-label">GIAO DỊCH CHỜ DUYỆT SƠ BỘ</div>
           <div className="users-kpi-val is-warning">
             {summary.pending}
           </div>
-          <div className="users-kpi-desc">Kiểm tra biên lai & duyệt thủ công</div>
+          <div className="users-kpi-desc">NV duyệt sơ bộ → Admin duyệt đúng số tiền</div>
         </div>
         <div className="panel users-kpi-card">
           <div className="users-kpi-label">Ý KIẾN PHẢN HỒI KHÁCH HÀNG</div>
@@ -634,42 +647,46 @@ export default function StaffSupport() {
                     </td>
                     <td className="records-cell">
                       <span
-                        className={`support-status ${
-                          t.status === 'completed'
+                        className={`support-status ${t.status === 'completed'
                             ? 'is-completed'
                             : t.status === 'refunded'
-                            ? 'is-refunded'
-                            : t.status === 'rejected'
-                            ? 'is-rejected'
-                            : 'is-pending'
-                        }`}
+                              ? 'is-refunded'
+                              : t.status === 'rejected'
+                                ? 'is-rejected'
+                                : 'is-pending'
+                          }`}
                       >
                         {t.status === 'completed'
-                          ? 'Thành công'
-                          : t.status === 'rejected'
-                          ? 'Đã từ chối'
-                          : t.status === 'refunded'
-                          ? 'Đã hoàn tiền'
-                          : 'Đang xử lý'}
+                            ? 'Admin đã duyệt tiền'
+                            : t.status === 'rejected'
+                              ? 'Đã từ chối'
+                              : t.status === 'refunded'
+                                ? 'Đã hoàn tiền'
+                        : String(t.verified_by || '').startsWith('STAFF_REVIEWED:')
+                        ? 'Đã duyệt sơ bộ (Chờ Admin)'
+                          : 'Chờ NV duyệt sơ bộ'}
                       </span>
                     </td>
                     <td className="support-actions">
                       <div className="support-action-btns">
                         {t.status === 'pending' && (
                           <>
-                            <button
-                              className="primary support-confirm-button"
-                              onClick={() => handleUpdateStatus(t.id, 'completed')}
-                            >
-                              ✓ Duyệt gói
-                            </button>
-                            <button
-                              className="secondary support-btn-ai"
-                              onClick={() => handleRunAiOcr(t)}
-                              title="Kiểm tra nhanh nội dung chứng từ theo quy tắc trước khi duyệt"
-                            >
-                              🔍 Đối soát nhanh
-                            </button>
+                            {String(t.verified_by || '').startsWith('STAFF_REVIEWED:') ? (
+                              <span
+                                className="support-manual-badge"
+                                title="Nhân viên đã duyệt sơ bộ, đang chờ Quản trị viên (Admin) đối soát đúng số tiền"
+                              >
+                                ⏳ Chờ Admin duyệt tiền
+                              </span>
+                            ) : (
+                              <button
+                                className="primary support-confirm-button"
+                                onClick={() => handleStaffPreApprove(t)}
+                                title="Nhân viên duyệt sơ bộ hồ sơ/biên lai và chuyển cho Quản trị viên kiểm tra đúng số tiền"
+                              >
+                                ✓ Duyệt sơ bộ → Admin
+                              </button>
+                            )}
                             <button
                               className="secondary support-btn-reject"
                               onClick={() => handleUpdateStatus(t.id, 'rejected')}
@@ -682,28 +699,20 @@ export default function StaffSupport() {
                         <button
                           className="secondary support-btn-cycle"
                           onClick={() => openEditTxModal(t)}
-                          title="Chỉnh sửa ngày bắt đầu/kết thúc gói hoặc đính kèm ảnh biên lai"
+                          title="Đính kèm ảnh biên lai hoặc xem chi tiết giao dịch"
                         >
-                          ✏️ Chu kỳ / Ảnh
+                          📎 Biên lai / Chi tiết
                         </button>
-                        {t.status === 'completed' && (
-                          <button
-                            className="secondary support-refund-button"
-                            onClick={() => handleUpdateStatus(t.id, 'refunded')}
-                          >
-                            Hoàn tiền
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
-            ))
+                ))
               )}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={page} pageSize={pageSize} total={total} onChange={setPage} />
       </div>
-      <Pagination page={page} pageSize={pageSize} total={total} onChange={setPage} />
-    </div>
 
       {/* ============================================================ */}
       {/* PANEL 2: CUSTOMER FEEDBACK & MULTI-CHANNEL ALERT HISTORY     */}

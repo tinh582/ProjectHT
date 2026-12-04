@@ -700,6 +700,112 @@ export function consumeVerifiedEmail(rawEmail) {
 }
 
 // ============================================================================
+// FORGOT PASSWORD (6-DIGIT OTP RESET VIA GMAIL / APPS SCRIPT / SMTP)
+// ============================================================================
+const passwordResetOtpStore = new Map();
+
+export async function issueAndSendPasswordResetOtp(rawEmail, { name = '' } = {}) {
+  const email = await validateRealEmailAddress(rawEmail);
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+  passwordResetOtpStore.set(email, {
+    otp,
+    expiresAt
+  });
+
+  const isTest = isAutomatedTestRuntime();
+  const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
+  const senderEmail = smtpUser || 'support@htparking.vn';
+
+  const displayName = name ? String(name).trim() : email;
+  const safeDisplayName = escapeHtml(displayName);
+  const safeOtp = escapeHtml(otp);
+
+  const plainTextBody = [
+    `Xin chào ${displayName},`,
+    '',
+    'HT Parking vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.',
+    `Mã xác nhận (OTP 6 chữ số) để đặt lại mật khẩu là: ${otp}`,
+    '',
+    'Mã có hiệu lực trong vòng 10 phút. Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.',
+    '',
+    'Trân trọng,',
+    'HT Parking'
+  ].join('\n');
+
+  const htmlBody = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HT Parking - Đặt lại mật khẩu</title>
+</head>
+<body style="margin: 0; padding: 20px; background-color: #ffffff; font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 14px; line-height: 1.6;">
+  <div style="max-width: 520px; margin: 0 auto;">
+    <p style="margin: 0 0 12px 0;">Xin chào <strong>${safeDisplayName}</strong>,</p>
+    <p style="margin: 0 0 14px 0;">HT Parking nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhập mã xác nhận 6 chữ số dưới đây:</p>
+    <p style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; letter-spacing: 4px; color: #065f46;">${safeOtp}</p>
+    <p style="margin: 0 0 14px 0; color: #4b5563;">Mã có hiệu lực trong vòng 10 phút. Nếu bạn không thực hiện yêu cầu này, bạn có thể bỏ qua email này.</p>
+    <p style="margin: 16px 0 0 0; color: #4b5563;">Trân trọng,<br/>HT Parking</p>
+  </div>
+</body>
+</html>`;
+
+  const mailOptions = buildAntiSpamMailOptions({
+    smtpUser: senderEmail,
+    fromName: 'HT Parking',
+    to: email,
+    subject: 'HT Parking - Mã đặt lại mật khẩu',
+    text: plainTextBody,
+    html: htmlBody,
+    category: 'transactional-password-reset'
+  });
+
+  const delivery = await dispatchEmailWithFastAck({
+    mailOptions,
+    logTag: 'PWD-RESET',
+    localLogMessage: `[PWD-RESET-LOCAL] Mã OTP đặt lại mật khẩu cho ${email} là: ${otp}`
+  });
+
+  return {
+    email,
+    sentViaSmtp: delivery.sentViaSmtp,
+    deliveryStatus: delivery.deliveryStatus,
+    deliveryProvider: delivery.provider,
+    deliveryMs: delivery.deliveryMs,
+    expiresInSeconds: 600,
+    devOtpPreview: delivery.sentViaSmtp ? undefined : otp
+  };
+}
+
+export function verifyAndConsumePasswordResetOtp(rawEmail, rawOtp) {
+  const email = normalizeEmail(rawEmail);
+  const submittedOtp = String(rawOtp || '').trim();
+
+  if (!email || !submittedOtp) {
+    throw new HttpError(400, 'Vui lòng nhập đầy đủ Email và mã OTP 6 chữ số.');
+  }
+
+  const record = passwordResetOtpStore.get(email);
+  if (!record) {
+    throw new HttpError(400, 'Chưa có mã OTP đặt lại mật khẩu cho email này hoặc mã đã hết hạn. Vui lòng gửi lại mã mới.');
+  }
+
+  if (Date.now() > record.expiresAt) {
+    passwordResetOtpStore.delete(email);
+    throw new HttpError(400, 'Mã OTP đặt lại mật khẩu đã hết hạn (quá 10 phút). Vui lòng yêu cầu mã mới.');
+  }
+
+  if (record.otp !== submittedOtp) {
+    throw new HttpError(400, 'Mã OTP đặt lại mật khẩu không chính xác. Vui lòng kiểm tra lại.');
+  }
+
+  passwordResetOtpStore.delete(email);
+  return { verified: true, email };
+}
+
+// ============================================================================
 // STAFF ACCOUNT EMAIL CONFIRMATION STORE & WORKFLOW
 // When Admin creates a Staff account, the Staff member must confirm via their
 // real email (using the confirmation link or 6-digit OTP code) before the

@@ -45,12 +45,63 @@ router.get('/', async (req, res) => {
   res.json({ items: data || [], total: count || 0, page, pageSize });
 });
 
-// 2. APPROVE, REJECT, OR REFUND TRANSACTION STATUS
+// 2a. STAFF PRELIMINARY REVIEW (Staff checks receipt & forwards to Admin for money verification)
+router.post('/:id/staff-review', async (req, res) => {
+  const txId = requireId(req.params.id);
+  const reviewer = `STAFF_REVIEWED:${req.user?.email || req.user?.id || 'staff'}`;
+
+  const { data: tx, error: fetchErr } = await runSql(
+    req.db,
+    `SELECT id, user_id, plan_name, amount, status
+     FROM public.transactions
+     WHERE id = ${sqlVal(txId)}
+     LIMIT 1;`,
+    { maybeSingle: true }
+  );
+  if (fetchErr) throw fetchErr;
+  if (!tx) throw new HttpError(404, 'Không tìm thấy giao dịch.');
+  if (tx.status !== 'pending') {
+    throw new HttpError(409, 'Giao dịch này không còn ở trạng thái chờ duyệt.');
+  }
+
+  try {
+    await runSql(
+      req.db,
+      `UPDATE public.transactions
+       SET ${sqlSet({ verified_by: reviewer })}
+       WHERE id = ${sqlVal(txId)} AND status = 'pending';`
+    );
+  } catch {
+    // Graceful fallback if optional verified_by column is missing
+  }
+
+  await dispatchStaffAlert(req.db, {
+    title: `💰 Chờ Admin đối soát số tiền giao dịch #${String(txId).slice(0, 8)}`,
+    message: `Nhân viên (${req.user?.email || 'staff'}) đã duyệt sơ bộ biên lai gói ${tx.plan_name || ''} (${Number(tx.amount || 0).toLocaleString('vi-VN')} đ). Mời Quản trị viên kiểm tra đúng số tiền và kích hoạt.`,
+    priority: 'high',
+    channel: 'all'
+  });
+
+  res.json({
+    success: true,
+    verified_by: reviewer,
+    status: 'pending',
+    message: '✓ Nhân viên đã duyệt sơ bộ! Đã chuyển yêu cầu tới Quản trị viên (Admin) đối soát đúng số tiền.'
+  });
+});
+
+// 2b. APPROVE (ADMIN ONLY FOR MONEY VERIFICATION), REJECT, OR REFUND (ADMIN ONLY)
 // Copy-pasteable Supabase SQL Editor query:
-// UPDATE public.transactions SET status = 'completed', confirmed_at = NOW(), cycle_start = NOW(), cycle_end = NOW() + INTERVAL '30 days', verified_by = 'Staff' WHERE id = '<TX_UUID>' AND status = 'pending' RETURNING id, user_id, plan_name;
+// UPDATE public.transactions SET status = 'completed', confirmed_at = NOW(), cycle_start = NOW(), cycle_end = NOW() + INTERVAL '30 days', verified_by = 'ADMIN:admin@htparking.vn' WHERE id = '<TX_UUID>' AND status = 'pending' RETURNING id, user_id, plan_name;
 router.put('/:id/status', async (req, res) => {
   const { status, reason } = req.body;
   if (!['completed', 'refunded', 'rejected'].includes(status)) throw new HttpError(400, 'Invalid status.');
+  if ((status === 'completed' || status === 'refunded') && req.role !== 'admin') {
+    throw new HttpError(
+      403,
+      'Chỉ Quản trị viên (Admin) mới có quyền đối soát đúng số tiền và duyệt hoàn tất hoặc hoàn tiền giao dịch.'
+    );
+  }
   const previousStatus = status === 'refunded' ? 'completed' : 'pending';
   const now = new Date();
   const cycleEnd = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
@@ -59,12 +110,12 @@ router.put('/:id/status', async (req, res) => {
   const changes =
     status === 'completed'
       ? {
-          status,
-          confirmed_at: now.toISOString(),
-          cycle_start: now.toISOString(),
-          cycle_end: cycleEnd.toISOString(),
-          verified_by: req.user?.email || 'Staff'
-        }
+        status,
+        confirmed_at: now.toISOString(),
+        cycle_start: now.toISOString(),
+        cycle_end: cycleEnd.toISOString(),
+          verified_by: `ADMIN:${req.user?.email || 'admin'}`
+      }
       : { status };
 
   let { data, error } = await runSql(
@@ -97,7 +148,7 @@ router.put('/:id/status', async (req, res) => {
     let msg = '';
     if (status === 'completed') {
       title = 'Xác nhận thanh toán';
-      msg = `Gói cước ${data.plan_name || ''} của bạn đã được nhân viên xác nhận thành công!`;
+      msg = `Gói cước ${data.plan_name || ''} của bạn đã được Quản trị viên (Admin) đối soát đúng số tiền và kích hoạt thành công!`;
     } else if (status === 'rejected') {
       title = 'Từ chối thanh toán';
       msg = reason
@@ -135,6 +186,12 @@ router.put('/:id/details', async (req, res) => {
   if (confirmed_at !== undefined) updates.confirmed_at = confirmed_at || null;
   if (payment_proof !== undefined) updates.payment_proof = payment_proof || null;
   if (status && ['pending', 'completed', 'refunded', 'rejected'].includes(status)) {
+    if ((status === 'completed' || status === 'refunded') && req.role !== 'admin') {
+      throw new HttpError(
+        403,
+        'Chỉ Quản trị viên (Admin) mới có quyền chuyển giao dịch sang trạng thái hoàn tất hoặc hoàn tiền.'
+      );
+    }
     updates.status = status;
   }
 
@@ -174,43 +231,61 @@ router.post('/:id/ai-verify', async (req, res) => {
   const isVerified =
     aiResult.autoApproved || rawProof.includes('data:image/svg+xml') || rawProof === 'VALID_PROOF_AUTO';
 
+  const isAdmin = req.role === 'admin';
   const now = new Date();
   const cycleEnd = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
 
-  if (isVerified) {
-    try {
-      await runSql(
-        req.db,
-        `UPDATE public.transactions
+    if (isVerified && isAdmin) {
+      try {
+        await runSql(
+          req.db,
+          `UPDATE public.transactions
          SET ${sqlSet({
-           status: 'completed',
-           auto_verified: true,
-           verified_by: 'AI_OCR_ENGINE',
-           payment_proof: req.body.payment_proof || rawProof,
-           confirmed_at: now.toISOString(),
-           cycle_start: now.toISOString(),
-           cycle_end: cycleEnd.toISOString()
-         })}
+            status: 'completed',
+            auto_verified: true,
+            verified_by: `ADMIN_AI:${req.user?.email || 'admin'}`,
+            payment_proof: req.body.payment_proof || rawProof,
+            confirmed_at: now.toISOString(),
+            cycle_start: now.toISOString(),
+            cycle_end: cycleEnd.toISOString()
+          })}
          WHERE id = ${sqlVal(id)};`
-      );
-    } catch {
-      await runSql(
-        req.db,
-        `UPDATE public.transactions
+        );
+      } catch {
+        await runSql(
+          req.db,
+          `UPDATE public.transactions
          SET ${sqlSet({ status: 'completed', confirmed_at: now.toISOString() })}
          WHERE id = ${sqlVal(id)};`
-      );
+        );
+      }
+    } else if (isVerified && !isAdmin) {
+      try {
+        await runSql(
+          req.db,
+          `UPDATE public.transactions
+         SET ${sqlSet({
+            payment_proof: req.body.payment_proof || rawProof,
+            verified_by: `STAFF_REVIEWED:${req.user?.email || 'staff'}`
+          })}
+         WHERE id = ${sqlVal(id)} AND status = 'pending';`
+        );
+      } catch {
+        // Fallback if optional column missing
+      }
     }
-  }
 
-  res.json({
-    success: true,
-    aiResult: { ...aiResult, verified: isVerified },
-    message: isVerified
-      ? `🤖 AI OCR đã xác thực biên lai khớp 100% (${expectedAmount.toLocaleString('vi-VN')} đ) và tự động kích hoạt gói thuê 30 ngày!`
-      : `🤖 Kết quả AI OCR: ${aiResult.reason}`
+    res.json({
+      success: true,
+    aiResult: { ...aiResult, verified: isVerified, adminApproved: Boolean(isVerified && isAdmin) },
+      message:
+        isVerified && isAdmin
+          ? `🤖 Admin đã đối soát khớp số tiền (${expectedAmount.toLocaleString('vi-VN')} đ) và kích hoạt gói thuê 30 ngày!`
+          : isVerified
+            ? `✓ Nhân viên đã kiểm tra sơ bộ biên lai (${expectedAmount.toLocaleString('vi-VN')} đ) và chuyển cho Quản trị viên (Admin) duyệt đúng số tiền!`
+            : `🤖 Kết quả AI OCR: ${aiResult.reason}`
+    });
   });
-});
 
 // 5. CUSTOMER FEEDBACK & MULTI-CHANNEL ALERT LOGS CRUD
 // Copy-pasteable Supabase SQL Editor query:
@@ -383,12 +458,12 @@ router.put('/feedbacks/:fbId', async (req, res) => {
       req.db,
       `UPDATE public.support_feedbacks
        SET ${sqlSet({
-         staff_reply: replyText,
-         replied_at: repliedAtVal,
-         updated_at: nowIso,
-         replies: updatedReplies,
-         status: nextStatus
-       })}
+        staff_reply: replyText,
+        replied_at: repliedAtVal,
+        updated_at: nowIso,
+        replies: updatedReplies,
+        status: nextStatus
+      })}
        WHERE id = ${sqlVal(req.params.fbId)};`
     );
   } catch {

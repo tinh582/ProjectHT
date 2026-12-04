@@ -1,6 +1,84 @@
 import express from 'express';
 import { HttpError, isTransientSupabaseError, requireText, withSupabaseRetry } from '../http.js';
+import { runSql, sqlVal } from '../nativeSql.js';
+import {
+  normalizeEmail,
+  issueAndSendPasswordResetOtp,
+  verifyAndConsumePasswordResetOtp
+} from '../emailVerification.js';
 const router = express.Router();
+
+router.post('/forgot-password', async (req, res) => {
+  const rawEmail = requireText(req.body.email, 'Email');
+  const email = normalizeEmail(rawEmail);
+
+  const { data: profile, error: profileErr } = await runSql(
+    req.db,
+    `SELECT id, name, email
+     FROM public.profiles
+     WHERE email = ${sqlVal(email)}
+     LIMIT 1;`,
+    { maybeSingle: true }
+  );
+  if (profileErr) throw profileErr;
+  if (!profile) {
+    throw new HttpError(404, 'Không tìm thấy tài khoản nào đăng ký với địa chỉ email này.');
+  }
+
+  const result = await issueAndSendPasswordResetOtp(profile.email || email, {
+    name: profile.name || ''
+  });
+
+  res.json({
+    success: true,
+    ...result,
+    message: result.sentViaSmtp
+      ? `Đã gửi mã OTP 6 chữ số đặt lại mật khẩu tới hộp thư ${result.email}.`
+      : `Đã tạo mã OTP đặt lại mật khẩu cho ${result.email} (chế độ cục bộ).`
+  });
+});
+
+router.post('/reset-password', async (req, res) => {
+  const rawEmail = requireText(req.body.email, 'Email');
+  const email = normalizeEmail(rawEmail);
+  const otp = requireText(req.body.otp, 'Mã OTP', 16);
+  const newPassword = requireText(req.body.newPassword, 'Mật khẩu mới', 1024);
+
+  if (newPassword.length < 8) {
+    throw new HttpError(400, 'Mật khẩu mới phải có ít nhất 8 ký tự.');
+  }
+
+  verifyAndConsumePasswordResetOtp(email, otp);
+
+  const { data: profile, error: profileErr } = await runSql(
+    req.db,
+    `SELECT id, email
+     FROM public.profiles
+     WHERE email = ${sqlVal(email)}
+     LIMIT 1;`,
+    { maybeSingle: true }
+  );
+  if (profileErr) throw profileErr;
+  if (!profile?.id) {
+    throw new HttpError(404, 'Không tìm thấy tài khoản cần đặt lại mật khẩu.');
+  }
+
+  if (req.db.auth?.admin?.updateUserById) {
+    const { error: pwErr } = await withSupabaseRetry(() =>
+      req.db.auth.admin.updateUserById(profile.id, {
+        password: newPassword
+      })
+    );
+    if (pwErr) {
+      throw new HttpError(400, `Không thể cập nhật mật khẩu mới: ${pwErr.message}`);
+    }
+  }
+
+  res.json({
+    success: true,
+    message: '✓ Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.'
+  });
+});
 
 router.post('/refresh', async (req, res) => {
   const refresh_token = requireText(req.body.refreshToken, 'Refresh token', 4096);
