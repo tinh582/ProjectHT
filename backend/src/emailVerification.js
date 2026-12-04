@@ -290,11 +290,68 @@ async function sendViaSmtpWithFallback({ smtpHost, smtpPort, smtpUser, smtpPass,
 }
 
 /**
+ * Sends email through the user's own Google Apps Script Web App over HTTPS (port 443),
+ * bypassing outbound SMTP port blocks (25/465/587) on free cloud hosts like Render.
+ */
+export async function sendViaGmailScript({ scriptUrl, secret = '', mailOptions, timeoutMs = 10000 }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('GMAIL_SCRIPT_TIMEOUT')), timeoutMs);
+  timer.unref?.();
+
+  try {
+    const response = await fetch(scriptUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      redirect: 'follow',
+      body: JSON.stringify({
+        secret,
+        to: mailOptions.to,
+        subject: mailOptions.subject,
+        text: mailOptions.text || '',
+        html: mailOptions.html || mailOptions.text || '',
+        name: mailOptions.from?.name || 'HT Parking',
+        replyTo: mailOptions.replyTo?.address || mailOptions.from?.address || ''
+      }),
+      signal: controller.signal
+    });
+
+    const rawText = await response.text().catch(() => '');
+    if (!response.ok) {
+      throw new Error(`Gmail Script HTTP ${response.status}: ${rawText.slice(0, 160)}`);
+    }
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      throw new Error(
+        'Gmail Script did not return JSON (verify the Web App is deployed with "Execute as: Me" and "Who has access: Anyone").'
+      );
+    }
+
+    if (!parsed || parsed.ok !== true) {
+      throw new Error(`Gmail Script rejected request: ${parsed?.error || 'unknown error'}`);
+    }
+
+    return parsed;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Optionally pre-warms the pooled SMTP connection on server startup (non-blocking)
  * so the first email doesn't wait for a cold TLS + SMTP AUTH handshake.
+ * Skipped when GMAIL_SCRIPT_URL is configured (HTTPS mode).
  */
 export function warmUpSmtpConnection() {
   if (isAutomatedTestRuntime()) return;
+  if ((process.env.GMAIL_SCRIPT_URL || '').trim()) {
+    console.log('[EMAIL-BRIDGE] Using Google Apps Script HTTPS bridge (GMAIL_SCRIPT_URL) — skipping direct SMTP warmup.');
+    return;
+  }
   const smtpUser = (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
   const smtpPass = (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim();
   if (!smtpUser || !smtpPass) return;
@@ -314,17 +371,19 @@ export function warmUpSmtpConnection() {
 }
 
 /**
- * Dispatches email using Pooled IPv4 SMTP (with generous timeouts + 465<->587 fallback)
- * and a fast-ack wait window (default 2000ms) so HTTP requests stay fast while SMTP completes reliably.
+ * Dispatches email using Google Apps Script HTTPS bridge (if GMAIL_SCRIPT_URL is set)
+ * or Pooled IPv4 SMTP (with generous timeouts + 465<->587 fallback), with a fast-ack wait window.
  */
 export async function dispatchEmailWithFastAck({
   mailOptions,
   logTag = 'EMAIL',
   localLogMessage = '',
-  syncWaitMs = Number(process.env.EMAIL_SYNC_WAIT_MS ?? 2000),
+  syncWaitMs = Number(process.env.EMAIL_SYNC_WAIT_MS ?? 2500),
   transportOverride = null
 }) {
   const isTest = isAutomatedTestRuntime();
+  const gmailScriptUrl = isTest && !transportOverride ? '' : (process.env.GMAIL_SCRIPT_URL || '').trim();
+  const gmailScriptSecret = isTest && !transportOverride ? '' : (process.env.GMAIL_SCRIPT_SECRET || '').trim();
   const smtpUser = isTest && !transportOverride ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
   const smtpPass = isTest && !transportOverride ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim();
   const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
@@ -336,6 +395,14 @@ export async function dispatchEmailWithFastAck({
   if (typeof transportOverride === 'function') {
     provider = 'custom';
     sendFn = () => transportOverride(mailOptions);
+  } else if (gmailScriptUrl) {
+    provider = 'gmail-script';
+    sendFn = () =>
+      sendViaGmailScript({
+        scriptUrl: gmailScriptUrl,
+        secret: gmailScriptSecret,
+        mailOptions
+      });
   } else if (smtpUser && smtpPass) {
     provider = 'smtp';
     sendFn = () =>
