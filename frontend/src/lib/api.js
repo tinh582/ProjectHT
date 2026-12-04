@@ -47,7 +47,7 @@ async function send(path, options = {}, { maxRetries = 3, baseDelayMs = 180 } = 
     } catch (err) {
       clearTimeout(timeout);
       lastError = err;
-      if (options.signal?.aborted) {
+      if (options.signal?.aborted || err?.name === 'AbortError') {
         throw err;
       }
       if (attempt < maxRetries) {

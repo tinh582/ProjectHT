@@ -212,6 +212,8 @@ export default function AdminUsers({ session }) {
           name: u.name || 'Nhân viên',
           email: data.email || u.email,
           sentViaSmtp: Boolean(data.sentViaSmtp),
+          deliveryStatus: data.deliveryStatus || '',
+          deliveryProvider: data.deliveryProvider || '',
           devPasswordPreview: data.devPasswordPreview || '',
           devOtpPreview: data.devOtpPreview || '',
           confirmUrl: data.confirmUrl || '',
@@ -456,9 +458,15 @@ export default function AdminUsers({ session }) {
                 </strong>
                 <div className="users-staff-mail-banner-sub">
                   Hộp thư nhận: <b>{lastSentStaffNotice.email}</b>{' '}
-                  {lastSentStaffNotice.sentViaSmtp
-                    ? '• Đã chuyển qua máy chủ Email SMTP (kèm Email đăng nhập, Mật khẩu & Link xác thực).'
-                    : '• Chế độ cục bộ (chưa cấu hình SMTP_USER/SMTP_PASS trong backend/.env).'}
+                  {lastSentStaffNotice.deliveryStatus === 'queued'
+                    ? '• Đã phản hồi nhanh và đang hoàn tất gửi thư nền tới hộp thư nhân viên (vài giây).'
+                    : lastSentStaffNotice.sentViaSmtp
+                      ? `• Đã gửi thành công qua ${
+                          lastSentStaffNotice.deliveryProvider
+                            ? lastSentStaffNotice.deliveryProvider.toUpperCase()
+                            : 'Email Server'
+                        } (kèm Email đăng nhập, Mật khẩu & Link xác thực).`
+                      : '• Chế độ cục bộ (chưa cấu hình RESEND_API_KEY / BREVO_API_KEY hoặc SMTP_USER/SMTP_PASS trong backend/.env).'}
                 </div>
               </div>
               <button

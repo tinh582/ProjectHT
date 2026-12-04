@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import nodemailer from 'nodemailer';
 import { HttpError } from './http.js';
 
 // In-memory store for 6-digit OTPs & pre-verified emails
 // Key: normalized email -> { otp, expiresAt, verified, verifiedUntil }
 const otpStore = new Map();
+
+// Cache DNS MX validation results for 1 hour to avoid repeated multi-second DNS stalls
+const mxDomainCache = new Map();
+const MX_CACHE_TTL_MS = 60 * 60 * 1000;
+
+// Reuse a pooled SMTP transporter across requests so TCP/TLS/AUTH handshakes happen once
+let cachedSmtpKey = '';
+let cachedSmtpTransporter = null;
 
 const BLOCKED_DISPOSABLE_DOMAINS = new Set([
   'mailinator.com',
@@ -22,13 +31,21 @@ const BLOCKED_DISPOSABLE_DOMAINS = new Set([
 
 const KNOWN_VALID_DOMAINS = new Set([
   'gmail.com',
+  'gmail.com.vn',
   'outlook.com',
   'hotmail.com',
   'yahoo.com',
+  'yahoo.com.vn',
   'icloud.com',
   'live.com',
   'msn.com',
+  'proton.me',
+  'protonmail.com',
+  'zoho.com',
   'fpt.edu.vn',
+  'udn.vn',
+  'vku.udn.vn',
+  'hust.edu.vn',
   'htparking.vn',
   'example.com'
 ]);
@@ -166,15 +183,36 @@ export function buildAntiSpamMailOptions({
   };
 }
 
-async function createAntiSpamTransporter({ smtpHost, smtpPort, smtpUser, smtpPass }) {
-  const nodemailerModule = await import('nodemailer');
-  const nodemailer = nodemailerModule.default || nodemailerModule;
+function getPooledSmtpTransporter({ smtpHost, smtpPort, smtpUser, smtpPass }) {
+  const key = `${smtpHost}|${smtpPort}|${smtpUser}|${smtpPass}|${process.env.DKIM_DOMAIN || ''}|${process.env.DKIM_KEY_SELECTOR || ''}`;
+  if (cachedSmtpTransporter && cachedSmtpKey === key) {
+    return cachedSmtpTransporter;
+  }
+
+  if (cachedSmtpTransporter) {
+    try {
+      cachedSmtpTransporter.close();
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+
   const senderDomain = (normalizeEmail(smtpUser).split('@')[1]) || 'htparking.vn';
+  const connectionTimeout = Number(process.env.SMTP_CONNECTION_TIMEOUT_MS || 4500);
+  const greetingTimeout = Number(process.env.SMTP_GREETING_TIMEOUT_MS || 4000);
+  const socketTimeout = Number(process.env.SMTP_SOCKET_TIMEOUT_MS || 6000);
 
   const transportConfig = {
     host: smtpHost,
     port: smtpPort,
     secure: smtpPort === 465,
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 100,
+    family: 4, // Force IPv4 to avoid IPv6 connect hangs on Render / cloud hosts
+    connectionTimeout,
+    greetingTimeout,
+    socketTimeout,
     name: senderDomain, // Proper EHLO/HELO domain identification
     auth: {
       user: smtpUser,
@@ -193,7 +231,200 @@ async function createAntiSpamTransporter({ smtpHost, smtpPort, smtpUser, smtpPas
     };
   }
 
-  return nodemailer.createTransport(transportConfig);
+  cachedSmtpTransporter = nodemailer.createTransport(transportConfig);
+  cachedSmtpKey = key;
+  return cachedSmtpTransporter;
+}
+
+async function sendViaResendApi({ apiKey, mailOptions }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('RESEND_TIMEOUT')), 5000);
+  try {
+    const fromEmail = process.env.EMAIL_FROM || mailOptions.from?.address || 'onboarding@resend.dev';
+    const fromHeader = mailOptions.from?.name ? `${mailOptions.from.name} <${fromEmail}>` : fromEmail;
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: fromHeader,
+        to: [mailOptions.to],
+        subject: mailOptions.subject,
+        text: mailOptions.text,
+        html: mailOptions.html
+      }),
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => '');
+      throw new Error(`Resend HTTP ${response.status}: ${bodyText.slice(0, 160)}`);
+    }
+    return await response.json().catch(() => ({}));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendViaBrevoApi({ apiKey, mailOptions }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('BREVO_TIMEOUT')), 5000);
+  try {
+    const fromEmail = process.env.EMAIL_FROM || mailOptions.from?.address || 'support@htparking.vn';
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: {
+          name: mailOptions.from?.name || 'HT Parking',
+          email: fromEmail
+        },
+        to: [{ email: mailOptions.to }],
+        subject: mailOptions.subject,
+        textContent: mailOptions.text,
+        htmlContent: mailOptions.html
+      }),
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => '');
+      throw new Error(`Brevo HTTP ${response.status}: ${bodyText.slice(0, 160)}`);
+    }
+    return await response.json().catch(() => ({}));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Dispatches email using fastest available provider (Resend HTTPS -> Brevo HTTPS -> Pooled IPv4 SMTP)
+ * with a fast-ack wait window (default 2500ms) so HTTP requests never hang for 15-60s on deployed hosts.
+ */
+export async function dispatchEmailWithFastAck({
+  mailOptions,
+  logTag = 'EMAIL',
+  localLogMessage = '',
+  syncWaitMs = Number(process.env.EMAIL_SYNC_WAIT_MS ?? 2500),
+  transportOverride = null
+}) {
+  const isTest = isAutomatedTestRuntime();
+  const resendApiKey = isTest && !transportOverride ? '' : (process.env.RESEND_API_KEY || '').trim();
+  const brevoApiKey = isTest && !transportOverride ? '' : (process.env.BREVO_API_KEY || '').trim();
+  const smtpUser = isTest && !transportOverride ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim();
+  const smtpPass = isTest && !transportOverride ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim();
+  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+
+  let provider = 'local';
+  let sendFn = null;
+
+  if (typeof transportOverride === 'function') {
+    provider = 'custom';
+    sendFn = () => transportOverride(mailOptions);
+  } else if (resendApiKey) {
+    provider = 'resend';
+    sendFn = () => sendViaResendApi({ apiKey: resendApiKey, mailOptions });
+  } else if (brevoApiKey) {
+    provider = 'brevo';
+    sendFn = () => sendViaBrevoApi({ apiKey: brevoApiKey, mailOptions });
+  } else if (smtpUser && smtpPass) {
+    provider = 'smtp';
+    sendFn = async () => {
+      const transporter = getPooledSmtpTransporter({ smtpHost, smtpPort, smtpUser, smtpPass });
+      try {
+        return await transporter.sendMail(mailOptions);
+      } catch (err) {
+        // Reset pooled transporter if socket/connection broke so next request opens a fresh pool
+        if (err?.code === 'ETIMEDOUT' || err?.code === 'ECONNRESET' || err?.code === 'ESOCKET' || err?.code === 'ECONNECTION') {
+          cachedSmtpTransporter = null;
+          cachedSmtpKey = '';
+        }
+        throw err;
+      }
+    };
+  }
+
+  if (!sendFn) {
+    if (localLogMessage) console.log(localLogMessage);
+    return {
+      sentViaSmtp: false,
+      deliveryStatus: 'local',
+      provider: 'local',
+      deliveryMs: 0
+    };
+  }
+
+  const startedAt = Date.now();
+  const waitBudgetMs = Number.isFinite(syncWaitMs) && syncWaitMs >= 0 ? syncWaitMs : 2500;
+
+  let settled = false;
+  const deliveryPromise = Promise.resolve()
+    .then(() => sendFn())
+    .then(() => {
+      const elapsed = Date.now() - startedAt;
+      console.log(`[${logTag}-${provider.toUpperCase()}] Đã gửi email tới ${mailOptions.to} trong ${elapsed}ms`);
+      return {
+        sentViaSmtp: true,
+        deliveryStatus: 'sent',
+        provider,
+        deliveryMs: elapsed
+      };
+    })
+    .catch((err) => {
+      const elapsed = Date.now() - startedAt;
+      const hint =
+        provider === 'smtp' && (err?.code === 'ETIMEDOUT' || err?.code === 'ECONNECTION' || err?.code === 'ESOCKET')
+          ? ' (Gợi ý: Nền tảng deploy như Render có thể chặn/chậm cổng SMTP 465/587 — hãy cấu hình RESEND_API_KEY hoặc BREVO_API_KEY qua HTTPS 443 để gửi <500ms).'
+          : '';
+      console.warn(`[${logTag}-${provider.toUpperCase()}-FAIL] Lỗi gửi tới ${mailOptions.to} sau ${elapsed}ms: ${err?.message || err}${hint}`);
+      return {
+        sentViaSmtp: false,
+        deliveryStatus: 'fallback',
+        provider,
+        deliveryMs: elapsed,
+        deliveryError: err?.message || String(err)
+      };
+    });
+
+  if (waitBudgetMs === 0) {
+    return {
+      sentViaSmtp: true,
+      deliveryStatus: 'queued',
+      provider,
+      deliveryMs: 0
+    };
+  }
+
+  let timeoutId = null;
+  const timeoutPromise = new Promise((resolve) => {
+    timeoutId = setTimeout(() => {
+      if (!settled) {
+        console.log(`[${logTag}-${provider.toUpperCase()}-QUEUED] Phản hồi nhanh sau ${waitBudgetMs}ms, tiếp tục gửi nền tới ${mailOptions.to}...`);
+        resolve({
+          sentViaSmtp: true,
+          deliveryStatus: 'queued',
+          provider,
+          deliveryMs: Date.now() - startedAt
+        });
+      }
+    }, waitBudgetMs);
+    timeoutId.unref?.();
+  });
+
+  const outcome = await Promise.race([
+    deliveryPromise.then((res) => {
+      settled = true;
+      clearTimeout(timeoutId);
+      return res;
+    }),
+    timeoutPromise
+  ]);
+
+  return outcome;
 }
 
 export async function validateRealEmailAddress(rawEmail) {
@@ -210,28 +441,48 @@ export async function validateRealEmailAddress(rawEmail) {
     );
   }
 
-  // Check DNS MX records if not in KNOWN_VALID_DOMAINS
+  // Check DNS MX records if not in KNOWN_VALID_DOMAINS (cached for 1 hour, 1.5s cap)
   if (!KNOWN_VALID_DOMAINS.has(domain)) {
+    const cached = mxDomainCache.get(domain);
+    if (cached && Date.now() < cached.expiresAt) {
+      if (!cached.valid) {
+        throw new HttpError(
+          400,
+          `Tên miền email "@${domain}" không tồn tại hoặc không có máy chủ nhận thư (MX). Vui lòng sử dụng Email thật.`
+        );
+      }
+      return email;
+    }
+
+    let dnsTimer = null;
     try {
       const mxRecords = await Promise.race([
         dns.resolveMx(domain),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('DNS_TIMEOUT')), 3500))
+        new Promise((_, reject) => {
+          dnsTimer = setTimeout(() => reject(new Error('DNS_TIMEOUT')), 1500);
+          dnsTimer.unref?.();
+        })
       ]);
+      clearTimeout(dnsTimer);
       if (!Array.isArray(mxRecords) || mxRecords.length === 0) {
+        mxDomainCache.set(domain, { valid: false, expiresAt: Date.now() + 5 * 60 * 1000 });
         throw new HttpError(
           400,
           `Tên miền "@${domain}" không có máy chủ nhận thư (MX record). Vui lòng nhập Email thật.`
         );
       }
+      mxDomainCache.set(domain, { valid: true, expiresAt: Date.now() + MX_CACHE_TTL_MS });
     } catch (err) {
+      clearTimeout(dnsTimer);
       if (err instanceof HttpError) throw err;
       if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA') {
+        mxDomainCache.set(domain, { valid: false, expiresAt: Date.now() + 5 * 60 * 1000 });
         throw new HttpError(
           400,
           `Tên miền email "@${domain}" không tồn tại. Vui lòng sử dụng Email thật (Gmail, Outlook, email công ty...).`
         );
       }
-      // If DNS lookup timed out due to local network/firewall, allow valid syntax through
+      // If DNS lookup timed out due to network/firewall, allow valid syntax through without stalling
     }
   }
 
@@ -262,12 +513,7 @@ export async function issueAndSendEmailOtp(rawEmail) {
 
   const isTest = isAutomatedTestRuntime();
   const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
-  const smtpPass = isTest ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '');
-  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-
-  let sentViaSmtp = false;
-  const senderEmail = smtpUser || 'support@htparking.vn';
+  const senderEmail = process.env.EMAIL_FROM || smtpUser || 'support@htparking.vn';
 
   const plainTextBody = [
     'HT PARKING - Xac thuc tai khoan cua ban',
@@ -327,28 +573,18 @@ export async function issueAndSendEmailOtp(rawEmail) {
     category: 'transactional-otp'
   });
 
-  if (smtpUser && smtpPass) {
-    try {
-      const transporter = await createAntiSpamTransporter({
-        smtpHost,
-        smtpPort,
-        smtpUser,
-        smtpPass
-      });
-
-      await transporter.sendMail(mailOptions);
-      sentViaSmtp = true;
-      console.log(`[EMAIL-OTP-SMTP] Đã gửi email OTP chống Spam [${otp}] từ ${smtpUser} tới ${email}`);
-    } catch (smtpErr) {
-      console.warn(`[EMAIL-OTP-SMTP-FALLBACK] Không thể gửi qua SMTP (${smtpErr.message}). Chuyển sang chế độ hiển thị trực tiếp.`);
-    }
-  } else {
-    console.log(`[EMAIL-OTP-LOCAL] Mã OTP xác thực cho ${email} là: ${otp} (Cấu hình SMTP_USER & SMTP_PASS trong backend/.env để gửi qua Gmail thật)`);
-  }
+  const delivery = await dispatchEmailWithFastAck({
+    mailOptions,
+    logTag: 'EMAIL-OTP',
+    localLogMessage: `[EMAIL-OTP-LOCAL] Mã OTP xác thực cho ${email} là: ${otp} (Cấu hình RESEND_API_KEY / BREVO_API_KEY hoặc SMTP_USER & SMTP_PASS trong backend/.env để gửi mail thật)`
+  });
 
   return {
     email,
-    sentViaSmtp,
+    sentViaSmtp: delivery.sentViaSmtp,
+    deliveryStatus: delivery.deliveryStatus,
+    deliveryProvider: delivery.provider,
+    deliveryMs: delivery.deliveryMs,
     senderEmail,
     expiresInSeconds: 600,
     antiSpamProtection: {
@@ -595,12 +831,7 @@ export async function issueAndSendStaffConfirmationEmail({
 
   const isTest = isAutomatedTestRuntime();
   const smtpUser = isTest ? '' : (process.env.SMTP_USER || process.env.EMAIL_USER || '');
-  const smtpPass = isTest ? '' : (process.env.SMTP_PASS || process.env.EMAIL_PASS || '');
-  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-
-  let sentViaSmtp = false;
-  const senderEmail = smtpUser || 'support@htparking.vn';
+  const senderEmail = process.env.EMAIL_FROM || smtpUser || 'support@htparking.vn';
 
   const emailContent = buildStaffConfirmationEmailContent({
     name,
@@ -622,36 +853,22 @@ export async function issueAndSendStaffConfirmationEmail({
     category: 'transactional-staff-confirm'
   });
 
-  if (smtpUser && smtpPass) {
-    try {
-      const transporter = await createAntiSpamTransporter({
-        smtpHost,
-        smtpPort,
-        smtpUser,
-        smtpPass
-      });
-
-      await transporter.sendMail(mailOptions);
-      sentViaSmtp = true;
-      console.log(
-        `[STAFF-CONFIRM-SMTP] Đã gửi email ${credentialsIncluded ? 'tài khoản & mật khẩu + xác thực' : 'kích hoạt nhân viên'} chống Spam tới ${email}`
-      );
-    } catch (smtpErr) {
-      console.warn(`[STAFF-CONFIRM-FALLBACK] Không thể gửi qua SMTP (${smtpErr.message}). Sử dụng mã OTP & Link cục bộ.`);
-    }
-  } else {
-    console.log(
-      `[STAFF-CONFIRM-LOCAL] Nhân viên ${name} (${email}) - Mã xác nhận: ${otp}${
-        credentialsIncluded ? ' | Đã đính kèm thông tin đăng nhập (Email & Mật khẩu)' : ''
-      } | Link: ${confirmUrl}`
-    );
-  }
+  const delivery = await dispatchEmailWithFastAck({
+    mailOptions,
+    logTag: 'STAFF-CONFIRM',
+    localLogMessage: `[STAFF-CONFIRM-LOCAL] Nhân viên ${name} (${email}) - Mã xác nhận: ${otp}${
+      credentialsIncluded ? ' | Đã đính kèm thông tin đăng nhập (Email & Mật khẩu)' : ''
+    } | Link: ${confirmUrl}`
+  });
 
   return {
     email,
     status: 'pending',
     sentAt,
-    sentViaSmtp,
+    sentViaSmtp: delivery.sentViaSmtp,
+    deliveryStatus: delivery.deliveryStatus,
+    deliveryProvider: delivery.provider,
+    deliveryMs: delivery.deliveryMs,
     confirmUrl,
     credentialsIncluded,
     antiSpamProtection: {
