@@ -141,12 +141,9 @@ export default function StaffDashboard({ session, onBackToLanding }) {
         setStaffStatus({
           loading: false,
           confirmed: !isPending,
-          devOtpPreview: data.dev_otp_preview || '',
+          devOtpPreview: '',
           confirmUrl: data.confirm_url || ''
         });
-        if (data.dev_otp_preview) {
-          setOtpInput(data.dev_otp_preview);
-        }
       } else {
         setStaffStatus((s) => ({ ...s, loading: false }));
       }
@@ -198,10 +195,6 @@ export default function StaffDashboard({ session, onBackToLanding }) {
       const data = await res.json();
       if (res.ok) {
         setConfirmSuccess(data.message || 'Đã gửi lại mã xác nhận tới Email của bạn!');
-        if (data.devOtpPreview) {
-          setStaffStatus((s) => ({ ...s, devOtpPreview: data.devOtpPreview }));
-          setOtpInput(data.devOtpPreview);
-        }
       } else {
         setConfirmError(data.error || 'Không thể gửi lại mã xác nhận.');
       }
@@ -368,26 +361,6 @@ export default function StaffDashboard({ session, onBackToLanding }) {
                 Quản trị viên (Admin) đã khởi tạo tài khoản Nhân viên cho bạn với địa chỉ Email thật:{' '}
                 <b>{session?.user?.email}</b>. Vui lòng kiểm tra hộp thư đến và nhập mã xác nhận 6 chữ số (hoặc nhấn Link trong Email) để xác nhận đưa tài khoản vào sử dụng.
               </p>
-
-              {staffStatus.devOtpPreview && (
-                <div
-                  style={{
-                    background: '#ecfdf5',
-                    border: '1.5px dashed #10b981',
-                    borderRadius: '10px',
-                    padding: '12px',
-                    textAlign: 'center',
-                    margin: '14px 0'
-                  }}
-                >
-                  <div style={{ fontSize: '11.5px', color: '#047857', fontWeight: 700 }}>
-                    MÃ OTP TRONG HỘP THƯ CỦA BẠN:
-                  </div>
-                  <div style={{ fontSize: '24px', fontWeight: 800, letterSpacing: '5px', color: '#065f46' }}>
-                    {staffStatus.devOtpPreview}
-                  </div>
-                </div>
-              )}
 
               {confirmError && <p className="error">{confirmError}</p>}
               {confirmSuccess && (
