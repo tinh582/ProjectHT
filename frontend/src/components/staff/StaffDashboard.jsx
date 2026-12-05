@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import ChangePasswordModal from '../ChangePasswordModal';
 import { apiFetch, clearSession } from '../../lib/api';
 import NotificationMenu from '../user/NotificationMenu';
 import StaffCheckin from './StaffCheckin';
@@ -33,6 +34,7 @@ export default function StaffDashboard({ session, onBackToLanding }) {
     }
   }, [activeTab, tabStorageKey]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [seenNotifIds, setSeenNotifIds] = useState(() => loadSeenSet(notifStorageKey));
   const [staffStatus, setStaffStatus] = useState({
@@ -338,6 +340,7 @@ export default function StaffDashboard({ session, onBackToLanding }) {
               onMarkAllRead={() => markNotificationsRead(null)}
             />
             <span id="user-name">{session?.user?.email}</span>
+            <button type="button" className="text-button" onClick={() => setShowChangePassword(true)}>Đổi mật khẩu</button>
             <button id="logout" className="text-button" onClick={handleLogout}>Đăng xuất</button>
           </div>
         </header>
@@ -491,6 +494,9 @@ export default function StaffDashboard({ session, onBackToLanding }) {
           {tabBadges.support > 0 && <span className="mbn-badge">{tabBadges.support}</span>}
         </button>
       </nav>
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      )}
     </div>
   );
 }

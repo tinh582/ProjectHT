@@ -46,6 +46,11 @@ export default function ParkingHistoryDialog({ vehicle, sessions, onClose }) {
 
         <p className="users-dialog-desc" style={{ marginTop: '8px', marginBottom: '16px' }}>
           Chi tiết các lần xe bắt đầu vào đỗ, rời khỏi bãi xe kèm ảnh chụp biển số tại cổng kiểm soát AI.
+          {sessions && sessions.length > 0 && (
+            <span style={{ display: 'inline-block', marginLeft: '8px', fontWeight: 600, color: '#0f172a' }}>
+              • Tổng số lần sử dụng vị trí: {sessions.length} lần
+            </span>
+          )}
         </p>
 
         {(!sessions || sessions.length === 0) ? (

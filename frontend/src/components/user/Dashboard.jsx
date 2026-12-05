@@ -2,6 +2,7 @@ import VehicleCard from './VehicleCard';
 import NotificationMenu from './NotificationMenu';
 import { apiFetch, clearSession } from '../../lib/api';
 import React, { useState, useEffect, useMemo } from 'react';
+import ChangePasswordModal from '../ChangePasswordModal';
 import VehicleDialog from './VehicleDialog';
 import UserPayment from './UserPayment';
 import UserSlotPicker from './UserSlotPicker';
@@ -57,6 +58,7 @@ export default function Dashboard({ session, onBackToLanding }) {
     }
   }, [activeTab, tabStorageKey]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [hasActivePlan, setHasActivePlan] = useState(false);
   const [checkingSub, setCheckingSub] = useState(true);
   const [lockNotice, setLockNotice] = useState(null);
@@ -478,6 +480,9 @@ export default function Dashboard({ session, onBackToLanding }) {
               onReplyNotification={handleOpenSupportWithPrefill}
             />
             <span id="user-name">{session.user.email}</span>
+            <button type="button" className="text-button" onClick={() => setShowChangePassword(true)}>
+              Đổi mật khẩu
+            </button>
             <button id="logout" className="text-button" onClick={handleLogout}>
               Đăng xuất
             </button>
@@ -780,6 +785,9 @@ export default function Dashboard({ session, onBackToLanding }) {
           {tabBadges.support > 0 && <span className="mbn-badge">{tabBadges.support}</span>}
         </button>
       </nav>
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      )}
     </div>
   );
 }

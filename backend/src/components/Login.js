@@ -1,4 +1,5 @@
 import express from 'express';
+import { authenticate } from '../auth.js';
 import { HttpError, isTransientSupabaseError, requireText, withSupabaseRetry } from '../http.js';
 import { runSql, sqlVal } from '../nativeSql.js';
 import {
@@ -77,6 +78,45 @@ router.post('/reset-password', async (req, res) => {
   res.json({
     success: true,
     message: '✓ Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.'
+  });
+});
+
+router.post('/change-password', (req, res, next) => authenticate({ db: req.db, createAuthClient: req.createAuthClient })(req, res, next), async (req, res) => {
+  const currentPassword = requireText(req.body.currentPassword, 'Mật khẩu hiện tại', 1024);
+  const newPassword = requireText(req.body.newPassword, 'Mật khẩu mới', 1024);
+
+  if (newPassword.length < 8) {
+    throw new HttpError(400, 'Mật khẩu mới phải có ít nhất 8 ký tự.');
+  }
+  if (newPassword === currentPassword) {
+    throw new HttpError(400, 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+  }
+
+  const email = normalizeEmail(req.user?.email || '');
+  if (!email) {
+    throw new HttpError(400, 'Không xác định được email tài khoản.');
+  }
+
+  const authClient = req.createAuthClient();
+  const { error: signInErr } = await withSupabaseRetry(() =>
+    authClient.auth.signInWithPassword({ email, password: currentPassword })
+  );
+  if (signInErr) {
+    throw new HttpError(400, 'Mật khẩu hiện tại không chính xác.');
+  }
+
+  if (req.db.auth?.admin?.updateUserById) {
+    const { error: pwErr } = await withSupabaseRetry(() =>
+      req.db.auth.admin.updateUserById(req.user.id, { password: newPassword })
+    );
+    if (pwErr) {
+      throw new HttpError(400, `Không thể đổi mật khẩu: ${pwErr.message}`);
+    }
+  }
+
+  res.json({
+    success: true,
+    message: '✓ Đổi mật khẩu thành công!'
   });
 });
 
