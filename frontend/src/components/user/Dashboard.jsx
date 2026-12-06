@@ -447,10 +447,10 @@ export default function Dashboard({ session, onBackToLanding }) {
                 {activeTab === 'vehicles'
                   ? 'Phương tiện'
                   : activeTab === 'history'
-                  ? 'Lịch sử ra/vào'
-                  : activeTab === 'support'
-                  ? 'Hỗ trợ'
-                  : 'Gia hạn gói'}
+                    ? 'Lịch sử ra/vào'
+                    : activeTab === 'support'
+                      ? 'Hỗ trợ'
+                      : 'Gia hạn gói'}
               </b>
             </span>
           </div>
@@ -526,7 +526,7 @@ export default function Dashboard({ session, onBackToLanding }) {
                         key={vehicle.id}
                         vehicle={vehicle}
                         isParked={parkedVehicleIds.has(vehicle.id)}
-                        sessionInfo={{ active: activeSession, latest: latestSession }}
+                        sessionInfo={{ active: activeSession, latest: latestSession, totalCount: vehicleSessions.length }}
                         onSelectSlot={setSlotPickerVehicle}
                         onEdit={openEditDialog}
                         onDelete={handleDelete}

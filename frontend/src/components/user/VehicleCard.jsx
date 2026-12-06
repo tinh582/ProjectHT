@@ -157,7 +157,7 @@ export default function VehicleCard({
               onClick={() => onViewHistory(vehicle)}
               title="Xem lịch sử ra/vào của xe"
             >
-              🕒 Lịch sử ra / vào
+              🕒 Lịch sử ra / vào ({sessionInfo?.totalCount ?? 0} lần)
             </button>
           )}
           <div className="vehicle-card-buttons">
