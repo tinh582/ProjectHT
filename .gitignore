@@ -76,3 +76,6 @@ ProjectHT Document/
 *.sql
 backend/migrations/
 SUPABASE_SQL_EDITOR.sql
+
+# Local utility & seeding scripts (keep local only)
+scripts/
