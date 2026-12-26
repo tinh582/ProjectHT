@@ -19,6 +19,11 @@ export default function StaffCamera() {
   const [isBarrierBusy, setIsBarrierBusy] = useState(false);
   const [cameraEvents, setCameraEvents] = useState([]);
 
+  // Pre-warm Roboflow Serverless container as soon as Staff opens Camera screen
+  useEffect(() => {
+    apiFetch('/api/health?warm=ai', { timeoutMs: 25000, maxRetries: 0 }).catch(() => {});
+  }, []);
+
   const triggerBarrier = useCallback(async (plate, eventId = null, capturedImage = null) => {
     if (!plate) return;
     setIsBarrierBusy(true);
@@ -72,6 +77,8 @@ export default function StaffCamera() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: base64Image }),
+          timeoutMs: 30000,
+          maxRetries: 0,
         });
         const data = await response.json();
         const elapsedMs = data.elapsedMs || Math.round(performance.now() - startedAt);

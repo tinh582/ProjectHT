@@ -1,4 +1,5 @@
 import { apiFetch } from '../../lib/api';
+import { optimizePlateImage } from '../../lib/imageOptimize';
 import React, { useState, useEffect } from 'react';
 import CameraCapture from '../shared/CameraCapture';
 
@@ -22,6 +23,13 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
     }
   }, [vehicleToEdit]);
 
+  // Pre-warm Roboflow AI as soon as Vehicle Dialog opens for new registration
+  useEffect(() => {
+    if (!isEditMode) {
+      apiFetch('/api/health?warm=ai', { timeoutMs: 25000, maxRetries: 0 }).catch(() => {});
+    }
+  }, [isEditMode]);
+
   const scanPlateFromBase64 = async (base64Data) => {
     setImageBase64(base64Data);
     setScanError(null);
@@ -33,6 +41,8 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: base64Data }),
+        timeoutMs: 30000,
+        maxRetries: 0,
       });
 
       const data = await response.json();
@@ -53,17 +63,14 @@ export default function VehicleDialog({ userId, onClose, onSaved, vehicleToEdit 
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 1500000 || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      alert('Vui lòng chọn ảnh PNG, JPEG, WebP hoặc GIF nhỏ hơn 1.5 MB.');
+    if (file.size > 5000000 || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      alert('Vui lòng chọn ảnh PNG, JPEG, WebP hoặc GIF nhỏ hơn 5 MB.');
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      await scanPlateFromBase64(reader.result);
-    };
-    reader.readAsDataURL(file);
+    const optimizedDataUrl = await optimizePlateImage(file);
+    await scanPlateFromBase64(optimizedDataUrl);
   };
 
   const handleSubmit = async (e) => {

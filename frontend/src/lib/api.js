@@ -14,11 +14,11 @@ export function clearSession() {
  * network drops, empty-body proxy resets (ECONNRESET -> 500 empty), or gateway 502/503/504
  * responses so users never have to click a second or third time.
  */
-async function send(path, options = {}, { maxRetries = 3, baseDelayMs = 180 } = {}) {
+async function send(path, options = {}, { maxRetries = 3, baseDelayMs = 180, timeoutMs = 15000 } = {}) {
   let lastError;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         ...options,
@@ -83,16 +83,17 @@ async function refreshSession() {
 // Keep the standard Response interface while handling auth, timeouts and errors
 // consistently for all screens. Failed requests never masquerade as success.
 export async function apiFetch(path, options = {}) {
-  const isPublic = /^\/api\/components\/(Login|Register)(\/|$)/.test(path);
-  const headers = new Headers(options.headers);
-  if (typeof options.body === 'string' && !headers.has('Content-Type')) {
+  const { timeoutMs = 15000, maxRetries = 3, ...fetchOptions } = options;
+  const isPublic = /^\/api\/(health(\?|$)|components\/(Login|Register)(\/|$))/.test(path);
+  const headers = new Headers(fetchOptions.headers);
+  if (typeof fetchOptions.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   const token = localStorage.getItem('token');
   if (token && !isPublic) headers.set('Authorization', `Bearer ${token}`);
   let response;
   try {
-    response = await send(path, { ...options, headers });
+    response = await send(path, { ...fetchOptions, headers }, { maxRetries, timeoutMs });
     if (response.status === 401 && !isPublic) {
       let refreshResult;
       if (localStorage.getItem('token') && localStorage.getItem('token') !== token) {
@@ -104,7 +105,7 @@ export async function apiFetch(path, options = {}) {
       if (refreshResult === 'unavailable') throw new Error('Session refresh unavailable');
       if (refreshResult === 'ok') {
         headers.set('Authorization', `Bearer ${localStorage.getItem('token')}`);
-        response = await send(path, { ...options, headers });
+        response = await send(path, { ...fetchOptions, headers }, { maxRetries, timeoutMs });
       }
       if (response.status === 401) {
         clearSession();

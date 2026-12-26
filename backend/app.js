@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { authenticate, allowRoles } from './src/auth.js';
 import { aiErrorHandlerMiddleware } from './src/aiErrorHandler.js';
+import { warmUpRoboflow } from './src/roboflow.js';
 import login from './src/components/Login.js';
 import register from './src/components/Register.js';
 import pricing from './src/components/admin/AdminPricing.js';
@@ -45,7 +46,13 @@ export function createApp(clients) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+  app.get('/api/health', async (req, res) => {
+    if (String(req.query?.warm || '').toLowerCase() === 'ai') {
+      const aiWarmup = await warmUpRoboflow();
+      return res.json({ status: 'ok', aiWarmup });
+    }
+    res.json({ status: 'ok' });
+  });
   app.use('/api/components/Login', login);
   app.use('/api/components/Register', register);
   app.use('/api', authenticate(clients));

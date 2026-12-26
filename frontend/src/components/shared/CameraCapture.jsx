@@ -149,7 +149,7 @@ const CameraCapture = forwardRef(function CameraCapture(
 
     const srcW = video.videoWidth || 1280;
     const srcH = video.videoHeight || 720;
-    const maxW = 1280;
+    const maxW = 800;
     const scale = srcW > maxW ? maxW / srcW : 1;
     const outW = Math.round(srcW * scale);
     const outH = Math.round(srcH * scale);
@@ -160,8 +160,8 @@ const CameraCapture = forwardRef(function CameraCapture(
     // Always capture un-mirrored frame so OCR reads license plate text accurately
     ctx.drawImage(video, 0, 0, outW, outH);
 
-    // JPEG 0.88 is crisp for Roboflow YOLOv8+OCR while staying well below 1.5MB
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    // 800px JPEG 0.78 keeps plate characters razor-sharp for YOLOv8+OCR while ~3x smaller & faster
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
 
     setFlashEffect(true);
     setTimeout(() => setFlashEffect(false), 180);

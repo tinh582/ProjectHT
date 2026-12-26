@@ -1,5 +1,6 @@
 import { apiFetch } from '../../lib/api';
-import React, { useState } from 'react';
+import { optimizePlateImage } from '../../lib/imageOptimize';
+import React, { useState, useEffect } from 'react';
 import CameraCapture from '../shared/CameraCapture';
 
 export default function StaffCheckin() {
@@ -11,6 +12,11 @@ export default function StaffCheckin() {
   const [isScanning, setIsScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState(null); // { type: 'success' | 'error', text: string }
 
+  // Pre-warm Roboflow Serverless container as soon as Staff opens Check-in screen
+  useEffect(() => {
+    apiFetch('/api/health?warm=ai', { timeoutMs: 25000, maxRetries: 0 }).catch(() => {});
+  }, []);
+
   const extractPlateFromBase64 = async (base64Data) => {
     setImagePreview(base64Data);
     setLogMessage('');
@@ -21,7 +27,9 @@ export default function StaffCheckin() {
       const response = await apiFetch('/api/components/staff/StaffCheckin/extract-plate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: base64Data })
+        body: JSON.stringify({ image: base64Data }),
+        timeoutMs: 30000,
+        maxRetries: 0
       });
       const data = await response.json();
       if (response.ok && data.success && data.plate) {
@@ -50,17 +58,14 @@ export default function StaffCheckin() {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 2000000 || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
-      alert('Vui lòng chọn file ảnh (PNG, JPEG, WebP, GIF) có kích thước dưới 2MB.');
+    if (file.size > 5000000 || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      alert('Vui lòng chọn file ảnh (PNG, JPEG, WebP, GIF) có kích thước dưới 5MB.');
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      await extractPlateFromBase64(reader.result);
-    };
-    reader.readAsDataURL(file);
+    const optimizedDataUrl = await optimizePlateImage(file);
+    await extractPlateFromBase64(optimizedDataUrl);
   };
 
   const handleCheckInSubmit = async (e) => {

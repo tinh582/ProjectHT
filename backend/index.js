@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { createClients } from './config/supabase.js';
 import { isTransientSupabaseError } from './src/http.js';
 import { warmUpSmtpConnection } from './src/emailVerification.js';
+import { warmUpRoboflow } from './src/roboflow.js';
 
 // Prevent stray background socket resets (ECONNRESET / EPIPE / UND_ERR_SOCKET)
 // from crashing the Node.js process and dropping in-flight HTTP requests.
@@ -25,6 +26,7 @@ const port = process.env.PORT || 5000;
 const server = createApp(createClients()).listen(port, '0.0.0.0', () => {
   console.log(`Server is running on port ${port}`);
   warmUpSmtpConnection();
+  warmUpRoboflow().catch(() => {});
 });
 
 // Keep idle connections open longer than browser/Vite proxy timeouts (65s vs default 5s)
